@@ -736,6 +736,7 @@
   async function entrarCom(codigo, api) {
     var cfg = await Core.get('cfg');
     if (cfg && cfg.c !== codigo) { await Core.limpar(); cfg = null; }
+    if (api && !/\/exec$/.test(api)) api = null;   // só vale o endereço publicado (/exec)
     await Core.put('cfg', { c: codigo, api: api || (cfg && cfg.api) || API_URL, dev: (cfg && cfg.dev) || uuid() });
     await carregar(); pintar();
     await enviar(true);
