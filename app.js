@@ -194,6 +194,7 @@
     else if (gestor()) main.appendChild(S.aba === 'painel' ? telaPainel() : S.aba === 'dia' ? telaDia(true) : S.aba === 'lotes' ? telaLotes() : telaImprimir());
     else main.appendChild(telaDia(false));
     pintarStatus(); pintarFaixas(); pintarNav(); pintarFab();
+    document.getElementById('sair').style.display = S.boot && !admin() ? 'none' : '';   // só o responsável troca de código (ou quem ainda não entrou)
     var sub = document.getElementById('subtitulo');
     sub.textContent = S.boot ? (gestor() ? S.boot.nome + (admin() ? '' : ' · consulta') : (unidadeAtual() || {}).nome + ' · ' + S.boot.nome) : '';
     window.scrollTo(0, y);
