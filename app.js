@@ -38,6 +38,8 @@
     menos: 'M19 13H5v-2h14z',
     fechar: 'M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z'
   };
+  /* Campos com lista de escolha (tipos de ração da Seara) */
+  var OPCOES = { 'racao|rac02': ['Pré Inicial (RAPI)', 'Inicial (RAI)', 'Crescimento 1 (RAC 1)', 'Crescimento 2 (RAC 2)', 'Final 5 Dias (RAF)'] };
   var ICONE_FICHA = { diaria: 'dia', semanal: 'semana', alojamento: 'ave', forno_inicio: 'fogo', forno: 'fogo', forno_fim: 'fogo', preparacao: 'ferramenta', apanha: 'saida', vazio: 'agua', racao: 'caminhao' };
 
   /* ---------- utilidades ---------- */
@@ -427,6 +429,12 @@
     var input;
     if (x.tipo === 'texto') input = h('textarea', { class: 'campo', rows: 2, disabled: !pode, placeholder: 'Escreva aqui (opcional)', onchange: function (e) { salvar(e.target.value.trim()); } }, atual);
     else if (x.tipo === 'data') input = h('input', { type: 'date', class: 'campo', value: atual, disabled: !pode, onchange: function (e) { salvar(e.target.value); } });
+    else if (OPCOES[ficha + '|' + x.id]) {
+      var ops = OPCOES[ficha + '|' + x.id];
+      input = h('select', { class: 'campo', disabled: !pode, onchange: function (e) { salvar(e.target.value); } },
+        h('option', { value: '' }, 'Escolha'), ops.map(function (o) { return h('option', { value: o, selected: o === atual }, o); }),
+        atual && ops.indexOf(atual) < 0 ? h('option', { value: atual, selected: true }, atual) : null);
+    }
     else if (x.tipo === 'aviario') input = h('select', { class: 'campo', disabled: !pode, onchange: function (e) { salvar(e.target.value); } },
       h('option', { value: '' }, 'Escolha'), (u.aviarios || []).map(function (a) { return h('option', { value: a, selected: a === atual }, a); }));
     else input = h('input', { type: 'text', class: 'campo', value: atual, disabled: !pode, onchange: function (e) { salvar(e.target.value.trim()); } });

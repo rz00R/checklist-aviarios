@@ -1,6 +1,6 @@
 /* Service worker: deixa o app abrir sem internet e envia as marcações quando a conexão voltar. */
 importScripts('logic.js', 'core.js');
-var CACHE = 'checklist-v6';
+var CACHE = 'checklist-v7';
 var ARQUIVOS = ['./', 'index.html', 'app.js', 'logic.js', 'core.js', 'config.js', 'manifest.webmanifest', 'icone-192.png', 'icone-512.png'];
 
 self.addEventListener('install', function (e) {
@@ -14,10 +14,13 @@ self.addEventListener('activate', function (e) {
 self.addEventListener('fetch', function (e) {
   var u = new URL(e.request.url);
   if (e.request.method !== 'GET' || u.origin !== location.origin) return;
+  // Com internet: sempre a versão mais nova. Sem internet: a cópia guardada.
   e.respondWith(caches.open(CACHE).then(function (c) {
-    return c.match(e.request, { ignoreSearch: true }).then(function (salvo) {
-      var rede = fetch(e.request).then(function (r) { if (r.ok) c.put(e.request, r.clone()); return r; }).catch(function () { return salvo; });
-      return salvo || rede;
+    return fetch(e.request, { cache: 'no-store' }).then(function (r) {
+      if (r.ok) c.put(e.request, r.clone());
+      return r;
+    }).catch(function () {
+      return c.match(e.request, { ignoreSearch: true }).then(function (salvo) { return salvo || c.match('index.html'); });
     });
   }));
 });
