@@ -441,7 +441,7 @@
         h('span', { class: 'num' }, textoNum || (p && p.t ? p.f + '/' + p.t : '')),
         ic('seta', 'seta'),
         p && p.t ? barra(p) : null),
-      pode ? null : h('div', { class: 'trava' }, ic('cadeado', 'p'), admin() ? 'Somente leitura — ligue "Corrigir" para alterar.' : gestor() ? 'Somente consulta.' : 'Prazo de 48 h encerrado — somente leitura.'),
+      pode ? null : h('div', { class: 'trava' }, ic('cadeado', 'p'), admin() ? 'Somente leitura — ligue "Corrigir" para alterar.' : gestor() ? 'Somente consulta.' : 'Prazo de ' + CL.PRAZO_H + ' h encerrado — somente leitura.'),
       corpo,
       gestor() && (admin() || conferido) ? h('div', { class: 'conf' }, conferido
         ? [ic('feitoTudo'), 'Conferido por ' + primeiroNome(conf.por) + ' em ' + dataHora(conf.t), admin() ? h('button', { class: 'btn texto', onclick: function () { marcar(u.id, 'conferido', ficha + '@' + ref, 'ok', 0); } }, 'Desfazer') : null]

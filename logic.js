@@ -2,7 +2,7 @@
    Datas são textos 'AAAA-MM-DD' no horário de Brasília (UTC-3, sem horário de verão). */
 var CL = (function () {
   var OFF = 3 * 3600e3, DAY = 86400e3, H = 3600e3;
-  var PRAZO_H = 48;            // horas de prazo depois que o dia (ou período) termina
+  var PRAZO_H = 24;            // horas de prazo depois que o dia (ou período) termina
   var TOL_RELOGIO = 10 * 60e3; // tolerância para relógio do celular adiantado
 
   function parts(s) { return String(s).split('-').map(Number); }
@@ -76,7 +76,7 @@ var CL = (function () {
     if (ficha === 'assinatura' && String(ref).indexOf('#') > 0) ficha = 'racao';   // conclusão de uma entrega de ração
     var per = (FICHAS[ficha] || {}).per;
     if (per === 'dia') return { ini: dayStart(ref), fim: fimDoDiaMaisPrazo(ref) };
-    if (per === 'semana') return { ini: dayStart(ref), fim: fimDoDiaMaisPrazo(addDays(ref, 2)) };   // feita na quarta + 48 h
+    if (per === 'semana') return { ini: dayStart(ref), fim: fimDoDiaMaisPrazo(addDays(ref, 2)) };   // feita na quarta + 24 h
     if (per === 'lote') return { ini: 0, fim: prazoLote(ctx.lotes, u, ficha, ref) };
     if (per === 'entrega') { var d = entregaDia(ref); return { ini: d ? dayStart(d) : 0, fim: d ? fimDoDiaMaisPrazo(d) : null }; }
     return { ini: 0, fim: null };
@@ -92,7 +92,7 @@ var CL = (function () {
     if (op.f !== 'assinatura' && !ctx.itemExiste(op.f, op.i)) return { status: 'recusado', motivo: 'Item desconhecido', t: t };
     var j = janela(ctx, op.u, op.f, op.r);
     if (t < j.ini) return { status: 'recusado', motivo: 'Período ainda não começou', t: t };
-    if (j.fim !== null && t > j.fim) return { status: 'recusado', motivo: 'Prazo de 48 h encerrado', t: t };
+    if (j.fim !== null && t > j.fim) return { status: 'recusado', motivo: 'Prazo de ' + PRAZO_H + ' h encerrado', t: t };
     if (j.fim !== null && agora > j.fim) return { status: 'atrasado', motivo: 'Feita no prazo, enviada depois', t: t };
     return { status: 'ok', motivo: '', t: t };
   }
