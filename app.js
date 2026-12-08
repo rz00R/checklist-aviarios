@@ -481,17 +481,20 @@
     var input;
     if (x.tipo === 'texto') input = h('textarea', { class: 'campo', rows: 2, disabled: !pode, placeholder: 'Escreva aqui (opcional)', onchange: function (e) { salvar(e.target.value.trim()); } }, atual);
     else if (x.tipo === 'data') input = h('input', { type: 'date', class: 'campo', value: atual, disabled: !pode, onchange: function (e) { salvar(e.target.value); } });
-    else if (OPCOES[ficha + '|' + x.id]) {
-      var ops = OPCOES[ficha + '|' + x.id];
-      input = h('select', { class: 'campo', disabled: !pode, onchange: function (e) { salvar(e.target.value); } },
-        h('option', { value: '' }, 'Escolha'), ops.map(function (o) { return h('option', { value: o, selected: o === atual }, o); }),
-        atual && ops.indexOf(atual) < 0 ? h('option', { value: atual, selected: true }, atual) : null);
+    else if (OPCOES[ficha + '|' + x.id] || x.tipo === 'aviario') {
+      // escolha em botões (sem lista suspensa e sem opção vazia)
+      var ops = OPCOES[ficha + '|' + x.id] || (u.aviarios || []);
+      if (atual && ops.indexOf(atual) < 0) ops = ops.concat([atual]);
+      var rot = function (o) { return x.tipo === 'aviario' ? String(o).replace(/^AV(\d)$/, 'AV0$1') : o; };
+      input = h('div', { class: 'pavs escolha', role: 'radiogroup' }, ops.map(function (o) {
+        var sel = o === atual;
+        return h('button', { type: 'button', class: 'pav' + (sel ? ' on' : ''), role: 'radio', 'aria-checked': sel ? 'true' : 'false', disabled: !pode,
+          onclick: function () { if (!sel) salvar(o); } }, sel ? ic('check') : null, rot(o));
+      }));
     }
-    else if (x.tipo === 'aviario') input = h('select', { class: 'campo', disabled: !pode, onchange: function (e) { salvar(e.target.value); } },
-      h('option', { value: '' }, 'Escolha'), (u.aviarios || []).map(function (a) { return h('option', { value: a, selected: a === atual }, a); }));
     else input = h('input', { type: 'text', class: 'campo', value: atual, disabled: !pode, onchange: function (e) { salvar(e.target.value.trim()); } });
     var obrig = ficha === 'racao' && OBRIGATORIOS_RACAO.indexOf(x.id) >= 0;
-    return h('label', { class: 'campo-wrap' }, h('span', null, x.texto + (obrig ? ' *' : '')), input, v ? meta(v) : null);
+    return h(input.tagName === 'DIV' ? 'div' : 'label', { class: 'campo-wrap' }, h('span', null, x.texto + (obrig ? ' *' : '')), input, v ? meta(v) : null);
   }
 
   function entregasDo(u, lote) {
