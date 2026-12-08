@@ -1,4 +1,4 @@
-/* Checklist dos Aviários — tela do celular */
+/* Checklist dos Aviários — app do celular (Material Design 3) */
 (function () {
   'use strict';
   var DIAS = ['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom'];
@@ -6,9 +6,38 @@
   var S = {
     cfg: null, boot: null, estado: {}, fila: {}, filaN: 0, recusados: [], ultimoContato: 0,
     dia: null, diaAuto: true, unidade: null, aba: 'painel', corrigir: false,
-    sincronizando: false, erro: '', fechados: {}, imp: { u: null, tipo: 'semana', data: null, lote: '', dados: null, carregando: false },
+    sincronizando: false, erro: '', fechados: {}, imp: { u: null, av: null, tipo: 'semana', data: null, lote: '', dados: null, carregando: false },
     instalar: null, renderPendente: false
   };
+
+  /* ---------- ícones (Material Symbols, desenhados em SVG para funcionar sem internet) ---------- */
+  var ICON = {
+    check: 'M9 16.17 4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z',
+    nuvemOk: 'M19.35 10.04C18.67 6.59 15.64 4 12 4 9.11 4 6.6 5.64 5.35 8.04 2.34 8.36 0 10.91 0 14c0 3.31 2.69 6 6 6h13c2.76 0 5-2.24 5-5 0-2.64-2.05-4.78-4.65-4.96zM10 17l-3.5-3.5 1.41-1.41L10 14.17 15.18 9l1.41 1.41L10 17z',
+    nuvemOff: 'M19.35 10.04C18.67 6.59 15.64 4 12 4c-1.48 0-2.85.43-4.01 1.17l1.46 1.46C10.21 6.23 11.08 6 12 6c3.04 0 5.5 2.46 5.5 5.5v.5H19c1.66 0 3 1.34 3 3 0 1.13-.64 2.11-1.56 2.62l1.45 1.45C23.16 18.16 24 16.68 24 15c0-2.64-2.05-4.78-4.65-4.96zM3 5.27l2.75 2.74C2.56 8.15 0 10.77 0 14c0 3.31 2.69 6 6 6h11.73l2 2L21 20.73 4.27 4 3 5.27zM7.73 10l8 8H6c-2.21 0-4-1.79-4-4s1.79-4 4-4h1.73z',
+    sync: 'M12 4V1L8 5l4 4V6c3.31 0 6 2.69 6 6 0 1.01-.25 1.97-.7 2.8l1.46 1.46C19.54 15.03 20 13.57 20 12c0-4.42-3.58-8-8-8zm0 14c-3.31 0-6-2.69-6-6 0-1.01.25-1.97.7-2.8L5.24 7.74C4.46 8.97 4 10.43 4 12c0 4.42 3.58 8 8 8v3l4-4-4-4v3z',
+    seta: 'M16.59 8.59 12 13.17 7.41 8.59 6 10l6 6 6-6z',
+    painel: 'M3 13h8V3H3zm0 8h8v-6H3zm10 0h8V11h-8zm0-18v6h8V3z',
+    dia: 'M19 4h-1V2h-2v2H8V2H6v2H5c-1.11 0-2 .9-2 2v14a2 2 0 0 0 2 2h14c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2zm0 16H5V10h14zM7 12h5v5H7z',
+    semana: 'M9 11H7v2h2zm4 0h-2v2h2zm4 0h-2v2h2zm2-7h-1V2h-2v2H8V2H6v2H5c-1.11 0-2 .9-2 2v14a2 2 0 0 0 2 2h14c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2zm0 16H5V9h14z',
+    ave: 'M12 3C8.5 3 5 9.33 5 13.5 5 17.64 8.13 21 12 21s7-3.36 7-7.5C19 9.33 15.5 3 12 3zm0 16c-2.76 0-5-2.47-5-5.5C7 10.4 9.87 5 12 5s5 5.4 5 8.5c0 3.03-2.24 5.5-5 5.5z',
+    fogo: 'M19.48 12.35c-1.57-4.08-7.16-4.3-5.81-10.23.1-.44-.37-.78-.75-.55C9.29 3.71 6.68 8 8.87 13.62c.18.46-.36.89-.75.59-1.81-1.37-2-3.34-1.84-4.75.06-.52-.62-.77-.91-.34C4.69 10.16 4 11.84 4 14.37c.38 5.6 5.11 7.32 6.81 7.54 2.43.31 5.06-.14 6.95-1.87 2.08-1.93 2.84-5.01 1.72-7.69zm-9.28 5.03c1.44-.35 2.18-1.39 2.38-2.31.33-1.43-.96-2.83-.09-5.09.33 1.87 3.27 3.04 3.27 5.08.08 2.53-2.66 4.7-5.56 2.32z',
+    ferramenta: 'M22.7 19l-9.1-9.1c.9-2.3.4-5-1.5-6.9-2-2-5-2.4-7.4-1.3L9 6 6 9 1.6 4.7C.4 7.1.9 10.1 2.9 12.1c1.9 1.9 4.6 2.4 6.9 1.5l9.1 9.1c.4.4 1 .4 1.4 0l2.3-2.3c.5-.4.5-1.1.1-1.4z',
+    caminhao: 'M20 8h-3V4H3c-1.1 0-2 .9-2 2v11h2c0 1.66 1.34 3 3 3s3-1.34 3-3h6c0 1.66 1.34 3 3 3s3-1.34 3-3h2v-5l-3-4zM6 18.5c-.83 0-1.5-.67-1.5-1.5s.67-1.5 1.5-1.5 1.5.67 1.5 1.5-.67 1.5-1.5 1.5zm13.5-9 1.96 2.5H17V9.5h2.5zm-1.5 9c-.83 0-1.5-.67-1.5-1.5s.67-1.5 1.5-1.5 1.5.67 1.5 1.5-.67 1.5-1.5 1.5z',
+    agua: 'M12 2c-5.33 4.55-8 8.48-8 11.8 0 4.98 3.8 8.2 8 8.2s8-3.22 8-8.2c0-3.32-2.67-7.25-8-11.8z',
+    saida: 'M17 7l-1.41 1.41L18.17 11H8v2h10.17l-2.58 2.58L17 17l5-5zM4 5h8V3H4c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h8v-2H4V5z',
+    cadeado: 'M18 8h-1V6c0-2.76-2.24-5-5-5S7 3.24 7 6v2H6c-1.1 0-2 .9-2 2v10c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V10c0-1.1-.9-2-2-2zM9 6c0-1.66 1.34-3 3-3s3 1.34 3 3v2H9zm9 14H6V10h12zm-6-3c1.1 0 2-.9 2-2s-.9-2-2-2-2 .9-2 2 .9 2 2 2z',
+    alerta: 'M1 21h22L12 2 1 21zm12-3h-2v-2h2zm0-4h-2v-4h2z',
+    mais: 'M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6z',
+    relogio: 'M11.99 2C6.47 2 2 6.48 2 12s4.47 10 9.99 10C17.52 22 22 17.52 22 12S17.52 2 11.99 2zM12 20c-4.42 0-8-3.58-8-8s3.58-8 8-8 8 3.58 8 8-3.58 8-8 8zm.5-13H11v6l5.25 3.15.75-1.23-4.5-2.67z',
+    camadas: 'M11.99 18.54l-7.37-5.73L3 14.07l9 7 9-7-1.63-1.27-7.38 5.74zM12 16l7.36-5.73L21 9l-9-7-9 7 1.63 1.27L12 16z',
+    imprimir: 'M19 8H5c-1.66 0-3 1.34-3 3v6h4v4h12v-4h4v-6c0-1.66-1.34-3-3-3zm-3 11H8v-5h8zm3-7c-.55 0-1-.45-1-1s.45-1 1-1 1 .45 1 1-.45 1-1 1zm-1-9H6v4h12z',
+    feitoTudo: 'M18 7l-1.41-1.41-6.34 6.34 1.41 1.41L18 7zm4.24-1.41L11.66 16.17 7.48 12l-1.41 1.41L11.66 19l12-12-1.42-1.41zM.41 13.41 6 19l1.41-1.41L1.83 12 .41 13.41z',
+    baixar: 'M19 9h-4V3H9v6H5l7 7 7-7zM5 18v2h14v-2H5z',
+    nota: 'M14 2H6c-1.1 0-2 .9-2 2v16c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V8zm2 16H8v-2h8zm0-4H8v-2h8zm-3-5V3.5L18.5 9z',
+    fechar: 'M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z'
+  };
+  var ICONE_FICHA = { diaria: 'dia', semanal: 'semana', alojamento: 'ave', forno_inicio: 'fogo', forno: 'fogo', forno_fim: 'fogo', preparacao: 'ferramenta', apanha: 'saida', vazio: 'agua', racao: 'caminhao' };
 
   /* ---------- utilidades ---------- */
   function h(tag, at) {
@@ -16,6 +45,7 @@
     if (at) Object.keys(at).forEach(function (k) {
       var v = at[k]; if (v === null || v === undefined || v === false) return;
       if (k === 'class') el.className = v;
+      else if (k === 'style') el.setAttribute('style', v);
       else if (k.slice(0, 2) === 'on') el.addEventListener(k.slice(2), v);
       else if (k === 'value') el.value = v;
       else if (k === 'checked' || k === 'disabled' || k === 'open' || k === 'selected') el[k] = !!v;
@@ -27,6 +57,11 @@
       el.appendChild(c.nodeType ? c : document.createTextNode(String(c)));
     });
     return el;
+  }
+  function ic(nome, cls) {
+    var ns = 'http://www.w3.org/2000/svg', s = document.createElementNS(ns, 'svg'), p = document.createElementNS(ns, 'path');
+    s.setAttribute('viewBox', '0 0 24 24'); s.setAttribute('class', 'ic' + (cls ? ' ' + cls : '')); s.setAttribute('aria-hidden', 'true');
+    p.setAttribute('d', ICON[nome] || ICON.check); s.appendChild(p); return s;
   }
   function uuid() { return (crypto.randomUUID ? crypto.randomUUID() : 'x' + Date.now().toString(36) + Math.random().toString(36).slice(2)); }
   function hoje() { return CL.dateStr(Date.now()); }
@@ -43,19 +78,25 @@
   function itensDa(ficha) { return ((S.boot && S.boot.itens) || []).filter(function (x) { return x.ficha === ficha; }); }
   function primeiroNome(n) { return String(n || '').split(' ')[0]; }
   function ctx() { return { lotes: (S.boot && S.boot.lotes) || [] }; }
+  function aviariosDe(u) { return (u.aviarios && u.aviarios.length ? u.aviarios : ['']).map(function (av) { return { id: av ? u.id + ':' + av : u.id, nome: av, aviarios: av ? [av] : [], pai: u }; }); }
+  function itensMapa() { var m = {}; ((S.boot && S.boot.itens) || []).forEach(function (x) { m[x.ficha + '|' + x.id] = x; }); return m; }
 
-  function valor(est, fila, u, f, r, i) {
-    var k = CL.chave(u, f, r, i), p = fila && fila[k];
+  function val(u, f, r, i) {
+    var k = CL.chave(u, f, r, i), p = S.fila[k];
     if (p) return { v: p.v, t: p.t, pend: true, por: S.boot && S.boot.nome };
-    return est[k] || null;
+    return S.estado[k] || null;
   }
-  function val(u, f, r, i) { return valor(S.estado, S.fila, u, f, r, i); }
-
   function editavel(u, f, r) {
     if (gestor()) return admin() && S.corrigir;
     var j = CL.janela(ctx(), u, f, r), agora = Date.now();
     return agora >= j.ini && (j.fim === null || agora <= j.fim);
   }
+  function progresso(u, ficha, ref) {
+    var t = 0, f = 0;
+    itensDa(ficha).forEach(function (x) { if (x.tipo !== 'check') return; t++; var v = val(u, ficha, ref, x.id); if (v && CL.marcado(v.v)) f++; });
+    return { t: t, f: f };
+  }
+  function barra(p, extra) { return h('div', { class: 'barra' + (p.t && p.f === p.t ? ' ok' : '') + (extra ? ' ' + extra : '') }, h('i', { style: 'width:' + (p.t ? Math.round(100 * p.f / p.t) : 0) + '%' })); }
 
   /* ---------- dados ---------- */
   async function carregar() {
@@ -113,71 +154,113 @@
     S.renderPendente = false;
     var y = window.scrollY, main = document.getElementById('principal');
     main.textContent = '';
+    document.body.classList.toggle('com-nav', !!gestor());
     if (!S.cfg || !S.cfg.c) main.appendChild(telaCodigo());
     else if (!S.boot) main.appendChild(h('div', { class: 'vazio' }, S.erro ? S.erro : 'Carregando pela primeira vez… é preciso internet só agora.'));
-    else if (gestor()) main.appendChild(telaAdmin());
+    else if (gestor()) main.appendChild(S.aba === 'painel' ? telaPainel() : S.aba === 'dia' ? telaDia(true) : S.aba === 'lotes' ? telaLotes() : telaImprimir());
     else main.appendChild(telaDia(false));
-    pintarStatus();
+    pintarStatus(); pintarFaixas(); pintarNav(); pintarFab();
+    var sub = document.getElementById('subtitulo');
+    sub.textContent = S.boot ? (gestor() ? S.boot.nome + (admin() ? '' : ' · consulta') : (unidadeAtual() || {}).nome + ' · ' + S.boot.nome) : '';
     window.scrollTo(0, y);
   }
 
   function pintarStatus() {
     var el = document.getElementById('status'); if (!el) return;
-    el.textContent = ''; el.className = 'status';
+    el.textContent = '';
     if (!S.cfg || !S.boot) return;
-    var txt;
-    if (!navigator.onLine) { el.classList.add('off'); txt = S.filaN ? 'Sem internet — ' + S.filaN + ' marcação(ões) guardada(s) no celular. Envia sozinho quando voltar.' : 'Sem internet — pode marcar normalmente.'; }
-    else if (S.sincronizando) txt = S.filaN ? 'Enviando ' + S.filaN + ' marcação(ões)…' : 'Atualizando…';
-    else if (S.filaN) { el.classList.add('off'); txt = S.filaN + ' marcação(ões) aguardando envio.'; }
-    else txt = 'Tudo enviado ✓' + (S.ultimoContato ? ' · ' + dataHora(S.ultimoContato) : '');
-    el.appendChild(h('span', null, txt));
-    if (S.erro && navigator.onLine && !S.sincronizando) el.appendChild(h('div', { class: 'erro' }, S.erro));
+    var cls = 'estado', icone = 'nuvemOk', txt;
+    if (!navigator.onLine) { cls += ' off'; icone = 'nuvemOff'; txt = S.filaN ? S.filaN + ' no celular' : 'Sem internet'; }
+    else if (S.sincronizando) { cls += ' gira'; icone = 'sync'; txt = S.filaN ? 'Enviando ' + S.filaN : 'Atualizando'; }
+    else if (S.filaN) { cls += ' off'; icone = 'sync'; txt = S.filaN + ' a enviar'; }
+    else txt = S.ultimoContato ? 'Enviado ' + hora(S.ultimoContato) : 'Enviado';
+    el.appendChild(h('span', { class: cls, title: 'Situação do envio' }, ic(icone, 'p'), txt));
+  }
+
+  function pintarFaixas() {
+    var el = document.getElementById('faixas'); el.textContent = '';
+    if (!S.boot) return;
+    if (!navigator.onLine && S.filaN) el.appendChild(h('div', { class: 'faixa' }, ic('nuvemOff', 'p'),
+      h('div', { class: 'flex' }, 'Sem internet. ' + S.filaN + ' marcação(ões) guardada(s) neste celular — vão sozinhas quando o sinal voltar.')));
+    if (S.erro && navigator.onLine && !S.sincronizando) el.appendChild(h('div', { class: 'faixa erro' }, ic('alerta', 'p'), h('div', { class: 'flex' }, S.erro)));
+    var rec = S.recusados.filter(function (x) { return Date.now() - x.quando < 3 * CL.DAY; });
+    if (rec.length && !gestor()) {
+      var it = itensMapa();
+      el.appendChild(h('div', { class: 'faixa erro' }, ic('alerta', 'p'),
+        h('div', { class: 'flex' }, h('b', null, rec.length + ' marcação(ões) não aceita(s)'),
+          h('ul', null, rec.slice(-5).map(function (x) {
+            var item = it[x.op.f + '|' + x.op.i];
+            return h('li', null, (item ? item.texto.slice(0, 60) : (CL.FICHAS[x.op.f] || {}).nome || x.op.f) + ' — ' + x.motivo);
+          })),
+          h('button', { class: 'btn texto', onclick: async function () { await Core.put('recusados', []); await carregar(); pintar(); } }, 'Entendi'))));
+    }
+  }
+
+  function pintarNav() {
+    var el = document.getElementById('nav'); el.textContent = '';
+    if (!gestor()) return;
+    var abas = [['painel', 'Painel', 'painel'], ['dia', 'Dia', 'dia'], ['lotes', 'Lotes', 'camadas'], ['imprimir', 'Imprimir', 'imprimir']].filter(function (a) { return a[0] !== 'lotes' || admin(); });
+    el.appendChild(h('nav', { class: 'nav' }, abas.map(function (a) {
+      return h('button', { class: S.aba === a[0] ? 'sel' : '', onclick: function () { S.aba = a[0]; pintar(); window.scrollTo(0, 0); } },
+        h('span', { class: 'pilula' }, ic(a[2])), a[1]);
+    })));
+  }
+
+  function pintarFab() {
+    var el = document.getElementById('fab'); el.textContent = '';
+    if (!S.boot || gestor() || S.aba !== 'dia') return;
+    var u = unidadeAtual(); if (!u) return;
+    var D = S.dia || hoje(), v = val(u.id, 'assinatura', D, 'ok'), feito = v && CL.marcado(v.v), pode = editavel(u.id, 'assinatura', D);
+    if (feito) el.appendChild(h('button', { class: 'fab feito', disabled: !pode, onclick: function () {
+      dialogo('Desfazer a conclusão?', 'O dia ' + CL.br(D) + ' volta a ficar em aberto.', null, 'Desfazer', function () { marcar(u.id, 'assinatura', D, 'ok', 0); });
+    } }, ic('feitoTudo'), (v.pend ? 'Concluído · aguardando envio' : 'Dia concluído ' + hora(v.t))));
+    else if (pode) el.appendChild(h('button', { class: 'fab', onclick: function () {
+      var p = progresso(u.id, 'diaria', D);
+      dialogo('Concluir o dia ' + CL.br(D).slice(0, 5) + '?', p.f < p.t ? 'Ainda faltam ' + (p.t - p.f) + ' item(ns) na ficha diária. Concluir mesmo assim?' : 'Isso registra que você terminou as fichas de hoje.', null, 'Concluir', function () { marcar(u.id, 'assinatura', D, 'ok', 1); });
+    } }, ic('check'), 'Concluir o dia'));
+  }
+
+  /* Diálogo M3 (substitui alert/prompt) */
+  function dialogo(titulo, texto, campo, botao, ok) {
+    var el = document.getElementById('dialogo'), inp = null;
+    function fechar() { el.textContent = ''; }
+    if (campo) inp = h('input', { class: 'campo', type: campo.tipo || 'text', value: campo.valor || '', placeholder: campo.placeholder || '', inputmode: campo.inputmode || null });
+    el.textContent = '';
+    el.appendChild(h('div', { class: 'veu', onclick: function (e) { if (e.target === e.currentTarget) fechar(); } },
+      h('div', { class: 'dialogo', role: 'dialog', 'aria-modal': 'true' }, h('h2', null, titulo), texto ? h('p', null, texto) : null, inp,
+        h('div', { class: 'acoes' },
+          botao ? h('button', { class: 'btn texto', onclick: fechar }, 'Cancelar') : null,
+          h('button', { class: 'btn texto', onclick: function () { var v = inp ? inp.value.trim() : true; fechar(); if (ok) ok(v); } }, botao || 'OK')))));
+    if (inp) setTimeout(function () { inp.focus(); }, 50);
   }
 
   function telaCodigo() {
-    var inp = h('input', { type: 'text', placeholder: 'Código', autocapitalize: 'characters', class: 'campo' });
-    return h('div', { class: 'cartao' },
-      h('h2', null, 'Entrar'),
-      h('p', null, 'Abra o link que você recebeu pelo WhatsApp, ou digite o seu código:'),
+    var inp = h('input', { type: 'text', placeholder: 'Código de acesso', autocapitalize: 'characters', class: 'campo' });
+    return h('div', { class: 'card', style: 'padding:24px 20px;margin-top:24px' },
+      h('h2', { class: 'titulo-l', style: 'margin-top:0' }, 'Entrar'),
+      h('p', { class: 'apoio' }, 'Abra o link que você recebeu pelo WhatsApp, ou digite o seu código:'),
       inp,
-      h('button', { class: 'botao', onclick: function () { if (inp.value.trim()) entrarCom(inp.value.trim().toUpperCase(), null); } }, 'Entrar'));
+      h('div', { style: 'margin-top:16px' }, h('button', { class: 'btn largo', onclick: function () { if (inp.value.trim()) entrarCom(inp.value.trim().toUpperCase(), null); } }, 'Entrar')));
   }
 
-  function avisoRecusados() {
-    var rec = S.recusados.filter(function (x) { return Date.now() - x.quando < 3 * CL.DAY; });
-    if (!rec.length) return null;
-    var it = itensMapa();
-    return h('div', { class: 'alerta' },
-      h('b', null, rec.length + ' marcação(ões) não foram aceitas:'),
-      h('ul', null, rec.slice(-5).map(function (x) {
-        var item = it[x.op.f + '|' + x.op.i];
-        return h('li', null, (item ? item.texto.slice(0, 60) : (CL.FICHAS[x.op.f] || {}).nome || x.op.f) + ' — ' + x.motivo);
-      })),
-      h('button', { class: 'link', onclick: async function () { await Core.put('recusados', []); await carregar(); pintar(); } }, 'Entendi'));
-  }
-  function itensMapa() { var m = {}; ((S.boot && S.boot.itens) || []).forEach(function (x) { m[x.ficha + '|' + x.id] = x; }); return m; }
-
-  /* ---------- dia (granjeiro e correção do responsável) ---------- */
-  function aviariosDe(u) { return (u.aviarios && u.aviarios.length ? u.aviarios : ['']).map(function (av) { return { id: av ? u.id + ':' + av : u.id, nome: av, aviarios: av ? [av] : [], pai: u }; }); }
-
+  /* ---------- dia ---------- */
   function telaDia(modoAdmin) {
-    var u = unidadeAtual(); if (!u) return h('div', { class: 'vazio' }, 'Nenhuma unidade liberada para este código.');
+    var u = unidadeAtual(); if (!u) return h('div', { class: 'vazio' }, 'Nenhum núcleo liberado para este código.');
     var D = S.dia || hoje();
     var wrap = h('div', null), _ap = wrap.appendChild.bind(wrap);
     wrap.appendChild = function (x) { return x ? _ap(x) : null; };
-    if (!modoAdmin) wrap.appendChild(avisoRecusados());
     var us = S.boot.unidades;
-    wrap.appendChild(h('div', { class: 'topo' },
-      us.length > 1 ? h('select', { class: 'campo', onchange: function (e) { S.unidade = e.target.value; pintar(); } },
-        us.map(function (x) { return h('option', { value: x.id, selected: x.id === u.id }, x.nome); })) : h('h2', null, u.nome),
-      modoAdmin && admin() ? h('label', { class: 'troca' }, h('input', { type: 'checkbox', checked: S.corrigir, onchange: function (e) { S.corrigir = e.target.checked; pintar(); } }), ' Modo correção') : null));
-    wrap.appendChild(seletorDias(D));
+    if (modoAdmin || us.length > 1) wrap.appendChild(h('div', { class: 'topo' },
+      us.length > 1 ? h('select', { class: 'campo', 'aria-label': 'Núcleo', onchange: function (e) { S.unidade = e.target.value; pintar(); } },
+        us.map(function (x) { return h('option', { value: x.id, selected: x.id === u.id }, x.nome); })) : h('h2', { class: 'titulo-l' }, u.nome),
+      modoAdmin && admin() ? h('label', { class: 'troca' }, h('input', { type: 'checkbox', checked: S.corrigir, onchange: function (e) { S.corrigir = e.target.checked; pintar(); } }), h('span', { class: 'switch' }), 'Corrigir') : null));
+    wrap.appendChild(seletorDias(D, u));
     var avs = aviariosDe(u);
-    wrap.appendChild(h('div', { class: 'info' }, avs.map(function (av) { return h('div', null, av.nome ? h('b', null, av.nome + ': ') : null, textoFase(CL.fases(S.boot.lotes, av.id, D), D)); })));
+    wrap.appendChild(h('div', { class: 'resumo' }, avs.map(function (av) { return blocoAviario(av, D); })));
 
-    wrap.appendChild(cartaoFicha(u, 'diaria', D, 'Ficha diária', 'Núcleo — vale para os dois aviários'));
+    wrap.appendChild(cartaoFicha(u, 'diaria', D, 'Ficha diária', 'Núcleo · vale para os dois aviários'));
     var seg = CL.mondayOf(D), sf = CL.semanaDaFicha(u.semanalInicio || SEMANAL_PADRAO, D);
-    wrap.appendChild(cartaoFicha(u, 'semanal', seg, 'Ficha semanal', (sf ? 'S' + sf.s + ' · ' : '') + 'semana ' + CL.br(seg).slice(0, 5) + ' a ' + CL.br(CL.addDays(seg, 6)).slice(0, 5) + ' · fazer na quarta-feira'));
+    wrap.appendChild(cartaoFicha(u, 'semanal', seg, 'Ficha semanal', (sf ? 'S' + sf.s + ' · ' : '') + CL.br(seg).slice(0, 5) + ' a ' + CL.br(CL.addDays(seg, 6)).slice(0, 5) + ' · fazer na quarta-feira'));
     var loteRacao = null;
     avs.forEach(function (av) {
       var fs = CL.fases(S.boot.lotes, av.id, D), p = av.nome ? av.nome + ' · ' : '';
@@ -185,9 +268,9 @@
       if (fs.alojado) wrap.appendChild(cartaoFicha(av, 'alojamento', D, p + 'Durante o alojamento', 'Lote ' + fs.alojado.lote + ' · ' + (CL.diffDays(D, fs.alojado.aloj) + 1) + 'º dia'));
       if (fs.forno) {
         var L = fs.forno.lote;
-        wrap.appendChild(cartaoFicha(av, 'forno_inicio', L, p + 'Forno — início do aquecimento', 'Lote ' + L + ' · uma vez'));
-        wrap.appendChild(cartaoFicha(av, 'forno', D, p + 'Forno — controle diário', 'Dia ' + (CL.diffDays(D, fs.forno.aloj) + 2) + ' do aquecimento'));
-        wrap.appendChild(cartaoFicha(av, 'forno_fim', L, p + 'Forno — ao terminar o aquecimento', 'Lote ' + L + ' · uma vez'));
+        wrap.appendChild(cartaoFicha(av, 'forno_inicio', L, p + 'Forno · início do aquecimento', 'Lote ' + L + ' · uma vez'));
+        wrap.appendChild(cartaoFicha(av, 'forno', D, p + 'Forno · controle diário', 'Dia ' + (CL.diffDays(D, fs.forno.aloj) + 2) + ' do aquecimento'));
+        wrap.appendChild(cartaoFicha(av, 'forno_fim', L, p + 'Forno · ao terminar', 'Lote ' + L + ' · uma vez'));
       }
       if (fs.preparacao) wrap.appendChild(cartaoFicha(av, 'preparacao', fs.preparacao.lote, p + 'Preparação para o alojamento', 'Lote ' + fs.preparacao.lote + ' · uma vez'));
       if (fs.apanha) {
@@ -196,91 +279,102 @@
       }
     });
     if (loteRacao) wrap.appendChild(cartaoRacao(u, loteRacao, D));
-    wrap.appendChild(cartaoConcluir(u, D));
+    if (gestor()) {
+      var a = val(u.id, 'assinatura', D, 'ok');
+      wrap.appendChild(h('div', { class: 'chips' }, a && CL.marcado(a.v)
+        ? h('span', { class: 'chip ok' }, ic('feitoTudo'), 'Dia concluído por ' + primeiroNome(a.por) + ' às ' + hora(a.t))
+        : h('span', { class: 'chip nao' }, ic('relogio'), 'Dia ainda não concluído')));
+    }
     return wrap;
   }
 
-  function seletorDias(D) {
-    var t = hoje(), box = h('div', { class: 'dias' });
+  function blocoAviario(av, D) {
+    var fs = CL.fases(S.boot.lotes, av.id, D), txt, sub = '', idade = null;
+    if (fs.alojado) { txt = 'Lote ' + fs.alojado.lote; sub = 'Alojado em ' + CL.br(fs.alojado.aloj).slice(0, 5); idade = CL.diffDays(D, fs.alojado.aloj) + 1; }
+    else if (fs.apanha) { txt = 'Lote ' + fs.apanha.lote; sub = 'Apanha / vazio sanitário'; }
+    else txt = 'Sem lote em andamento';
+    if (fs.preparacao) sub += (sub ? ' · ' : '') + 'preparando o ' + fs.preparacao.lote + (fs.preparacao.aloj ? ' (chega ' + CL.br(fs.preparacao.aloj).slice(0, 5) + ')' : '');
+    return h('div', { class: 'av' }, h('div', { class: 'tag' }, av.nome || '—'),
+      h('div', { class: 'txt' }, h('b', null, txt), sub),
+      idade !== null ? h('div', { class: 'idade' }, h('b', null, idade), h('small', null, 'dias')) : null);
+  }
+
+  function seletorDias(D, u) {
+    var t = hoje(), box = h('div', { class: 'dias', role: 'tablist' });
     for (var k = 6; k >= 0; k--) {
       (function (d) {
         var aberto = gestor() ? true : CL.janela(ctx(), S.unidade, 'diaria', d).fim >= Date.now();
+        var a = val(u.id, 'assinatura', d, 'ok');
         var rot = d === t ? 'Hoje' : d === CL.addDays(t, -1) ? 'Ontem' : DIAS[CL.weekday(d)];
         box.appendChild(h('button', {
-          class: 'dia' + (d === D ? ' sel' : '') + (aberto ? '' : ' fechado'),
+          class: 'dia' + (d === D ? ' sel' : '') + (aberto ? '' : ' fechado'), role: 'tab', 'aria-selected': d === D ? 'true' : 'false',
           onclick: function () { S.dia = d; S.diaAuto = d === hoje(); pintar(); }
-        }, h('b', null, rot), h('small', null, CL.br(d).slice(0, 5))));
+        }, h('b', null, rot), h('span', null, d.slice(8)), a && CL.marcado(a.v) ? h('i', { class: 'ponto' }) : null));
       })(CL.addDays(t, -k));
     }
-    setTimeout(function () { var sel = box.querySelector('.sel'); if (sel) box.scrollLeft = sel.offsetLeft - box.clientWidth + sel.offsetWidth + 8; }, 0);
+    setTimeout(function () { box.scrollLeft = box.scrollWidth; }, 0);
     return box;
-  }
-
-  function textoFase(fs, D) {
-    var p = [];
-    if (fs.alojado) p.push('Lote ' + fs.alojado.lote + ' · ' + (CL.diffDays(D, fs.alojado.aloj) + 1) + 'º dia (alojado em ' + CL.br(fs.alojado.aloj).slice(0, 5) + ')');
-    if (fs.preparacao) p.push('Preparando o lote ' + fs.preparacao.lote + (fs.preparacao.aloj ? ' (alojamento em ' + CL.br(fs.preparacao.aloj) + ')' : ''));
-    if (fs.apanha) p.push('Apanha / vazio sanitário do lote ' + fs.apanha.lote);
-    if (!p.length) p.push('Sem lote em andamento — aguardando datas do próximo lote.');
-    return p.join(' · ');
   }
 
   function cartaoFicha(u, ficha, ref, titulo, sub) {
     var itens = itensDa(ficha);
     if (!itens.length) return null;
-    var pode = editavel(u.id, ficha, ref), total = 0, feitos = 0, corpo = [], secao = null;
+    var pode = editavel(u.id, ficha, ref), corpo = [], secao = null;
     var secoes = itens.reduce(function (a, x) { if (a.indexOf(x.secao) < 0) a.push(x.secao); return a; }, []);
     itens.forEach(function (x) {
       if (secoes.length > 1 && x.secao !== secao) { secao = x.secao; corpo.push(h('div', { class: 'secao' }, secao)); }
-      if (x.tipo === 'check') { total++; var v = val(u.id, ficha, ref, x.id); if (v && CL.marcado(v.v)) feitos++; }
       corpo.push(campoItem(u, ficha, ref, x, pode));
     });
-    return cartao(ficha + '@' + ref, titulo, sub, total ? feitos + '/' + total : '', total && feitos === total, pode, corpo, u, ficha, ref);
+    return cartao(ficha + '@' + ref + '@' + u.id, titulo, sub, progresso(u.id, ficha, ref), pode, corpo, u, ficha, ref);
   }
 
-  function cartao(id, titulo, sub, prog, completo, pode, corpo, u, ficha, ref) {
-    var conf = val(u.id, 'conferido', ficha + '@' + ref, 'ok');
-    var conferido = conf && CL.marcado(conf.v);
-    var det = h('details', { class: 'cartao' + (completo ? ' completo' : ''), open: !S.fechados[id] },
+  function cartao(id, titulo, sub, p, pode, corpo, u, ficha, ref, textoNum) {
+    var conf = val(u.id, 'conferido', ficha + '@' + ref, 'ok'), conferido = conf && CL.marcado(conf.v);
+    var completo = p && p.t && p.f === p.t;
+    var det = h('details', { class: 'card' + (completo ? ' feito' : ''), open: !S.fechados[id] },
       h('summary', null,
-        h('div', { class: 'tit' }, h('b', null, titulo), sub ? h('small', null, sub) : null),
-        h('span', { class: 'prog' }, prog, conferido ? ' ✔︎' : '')),
-      pode ? null : h('div', { class: 'trava' }, admin() ? 'Somente leitura — ligue o Modo correção para alterar.' : gestor() ? 'Somente consulta.' : 'Prazo de 48 h encerrado — somente leitura.'),
+        h('span', { class: 'ico' }, ic(completo ? 'check' : ICONE_FICHA[ficha] || 'nota')),
+        h('span', { class: 'tit' }, h('b', null, titulo), sub ? h('small', null, sub) : null),
+        h('span', { class: 'num' }, textoNum || (p && p.t ? p.f + '/' + p.t : '')),
+        ic('seta', 'seta'),
+        p && p.t ? barra(p) : null),
+      pode ? null : h('div', { class: 'trava' }, ic('cadeado', 'p'), admin() ? 'Somente leitura — ligue "Corrigir" para alterar.' : gestor() ? 'Somente consulta.' : 'Prazo de 48 h encerrado — somente leitura.'),
       corpo,
       gestor() && (admin() || conferido) ? h('div', { class: 'conf' }, conferido
-        ? h('span', null, 'Conferido por ' + primeiroNome(conf.por) + ' em ' + dataHora(conf.t) + ' ', !admin() ? null : h('button', { class: 'link', onclick: function () { marcar(u.id, 'conferido', ficha + '@' + ref, 'ok', 0); } }, 'desfazer'))
-        : h('button', { class: 'botao sec', onclick: function () { marcar(u.id, 'conferido', ficha + '@' + ref, 'ok', 1); } }, 'Marcar como conferido')) : null);
+        ? [ic('feitoTudo'), 'Conferido por ' + primeiroNome(conf.por) + ' em ' + dataHora(conf.t), admin() ? h('button', { class: 'btn texto', onclick: function () { marcar(u.id, 'conferido', ficha + '@' + ref, 'ok', 0); } }, 'Desfazer') : null]
+        : h('button', { class: 'btn contorno', onclick: function () { marcar(u.id, 'conferido', ficha + '@' + ref, 'ok', 1); } }, ic('feitoTudo'), 'Marcar como conferido')) : null);
     det.addEventListener('toggle', function () { S.fechados[id] = !det.open; });
     return det;
   }
 
   function meta(v) {
     if (!v) return null;
-    var p = [];
-    if (v.pend) p.push('⏳ aguardando envio');
-    else { p.push(dataHora(v.t)); if (v.por && gestor()) p.push(primeiroNome(v.por)); }
+    if (v.pend) return h('span', { class: 'meta pend' }, ic('sync'), 'Aguardando envio');
+    var p = [dataHora(v.t)];
+    if (v.por && gestor()) p.push(primeiroNome(v.por));
     if (v.s === 'atrasado') p.push('enviada depois');
-    if (v.s === 'correcao') p.push('correção do responsável');
-    return h('small', { class: 'meta' }, p.join(' · '));
+    if (v.s === 'correcao') p.push('correção');
+    return h('span', { class: 'meta' }, ic('relogio'), p.join(' · '));
   }
 
   function campoItem(u, ficha, ref, x, pode) {
     var v = val(u.id, ficha, ref, x.id), atual = v ? v.v : '';
     var salvar = function (novo) { if (String(novo) !== String(atual)) marcar(u.id, ficha, ref, x.id, novo); };
-    if (x.tipo === 'aviso') return h('div', { class: 'aviso' }, x.texto);
+    if (x.tipo === 'aviso') return h('div', { class: 'aviso' }, ic('alerta'), h('span', null, x.texto));
     if (x.tipo === 'check') {
       var ok = CL.marcado(atual);
       return h('label', { class: 'item' + (ok ? ' ok' : '') + (pode ? '' : ' bloq') },
         h('input', { type: 'checkbox', checked: ok, disabled: !pode, onchange: function (e) { marcar(u.id, ficha, ref, x.id, e.target.checked ? 1 : 0); } }),
-        h('span', null, x.texto, ok ? meta(v) : (v && v.pend ? meta(v) : null)));
+        h('span', { class: 'cb' }, ic('check')),
+        h('span', { class: 'txt' }, x.texto, ok || (v && v.pend) ? meta(v) : null));
     }
     var input;
     if (x.tipo === 'texto') input = h('textarea', { class: 'campo', rows: 2, disabled: !pode, placeholder: 'Escreva aqui (opcional)', onchange: function (e) { salvar(e.target.value.trim()); } }, atual);
     else if (x.tipo === 'data') input = h('input', { type: 'date', class: 'campo', value: atual, disabled: !pode, onchange: function (e) { salvar(e.target.value); } });
     else if (x.tipo === 'aviario') input = h('select', { class: 'campo', disabled: !pode, onchange: function (e) { salvar(e.target.value); } },
-      h('option', { value: '' }, '—'), (u.aviarios || []).map(function (a) { return h('option', { value: a, selected: a === atual }, a); }));
+      h('option', { value: '' }, 'Escolha'), (u.aviarios || []).map(function (a) { return h('option', { value: a, selected: a === atual }, a); }));
     else input = h('input', { type: 'text', class: 'campo', value: atual, disabled: !pode, onchange: function (e) { salvar(e.target.value.trim()); } });
-    return h('label', { class: 'linha' }, h('span', null, x.texto), input, v ? meta(v) : null);
+    return h('label', { class: 'campo-wrap' }, h('span', null, x.texto), input, v ? meta(v) : null);
   }
 
   function entregasDo(u, lote) {
@@ -290,57 +384,27 @@
   }
 
   function cartaoRacao(u, lote, D) {
-    var refs = entregasDo(u.id, lote), corpo = [];
-    var itens = itensDa('racao');
+    var refs = entregasDo(u.id, lote), corpo = [], itens = itensDa('racao');
+    var campoData = (itens.filter(function (x) { return x.tipo === 'data'; })[0] || {}).id;
+    if (!refs.length) corpo.push(h('p', { class: 'dica' }, 'Nenhuma entrega registrada neste lote. Preencha na hora da descarga.'));
     refs.forEach(function (ref, n) {
-      var pode = editavel(u.id, 'racao', ref);
-      var dt = val(u.id, 'racao', ref, (itens.filter(function (x) { return x.tipo === 'data'; })[0] || {}).id);
-      var bloco = h('details', { class: 'entrega', open: pode },
-        h('summary', null, 'Entrega ' + (n + 1) + (dt && dt.v ? ' · ' + CL.br(dt.v) : '') + (pode ? '' : ' · fechada')));
+      var pode = editavel(u.id, 'racao', ref), dt = val(u.id, 'racao', ref, campoData), p = progresso(u.id, 'racao', ref);
+      var bloco = h('details', { class: 'entrega', open: pode && n === refs.length - 1 },
+        h('summary', null, h('span', null, 'Entrega ' + (n + 1) + (dt && dt.v ? ' · ' + CL.br(dt.v).slice(0, 5) : '')), h('span', { class: 'apoio' }, pode ? p.f + '/' + p.t : 'fechada')));
       itens.forEach(function (x) { bloco.appendChild(campoItem(u, 'racao', ref, x, pode)); });
       corpo.push(bloco);
     });
-    if (!gestor() || (admin() && S.corrigir)) corpo.push(h('button', {
-      class: 'botao sec', onclick: function () {
-        var ref = lote + '#' + Date.now().toString(36);
-        var d = itens.filter(function (x) { return x.tipo === 'data'; })[0];
-        if (d) marcar(u.id, 'racao', ref, d.id, D);
-      }
-    }, '+ Registrar nova entrega de ração'));
-    if (!refs.length) corpo.unshift(h('p', { class: 'dica' }, 'Nenhuma entrega registrada neste lote.'));
-    return cartao('racao@' + lote, 'Recebimento de ração', 'Lote ' + lote + ' · preencher na descarga', refs.length ? refs.length + ' entrega(s)' : '', false, true, corpo, u, 'racao', lote);
+    if (!gestor() || (admin() && S.corrigir)) corpo.push(h('div', { class: 'acoes' }, h('button', {
+      class: 'btn tonal', onclick: function () { if (campoData) marcar(u.id, 'racao', lote + '#' + Date.now().toString(36), campoData, D); }
+    }, ic('mais'), 'Nova entrega de ração')));
+    return cartao('racao@' + lote + '@' + u.id, 'Recebimento de ração', 'Lote ' + lote, null, true, corpo, u, 'racao', lote, refs.length ? refs.length + (refs.length > 1 ? ' entregas' : ' entrega') : '');
   }
 
-  function cartaoConcluir(u, D) {
-    var v = val(u.id, 'assinatura', D, 'ok'), feito = v && CL.marcado(v.v), pode = editavel(u.id, 'assinatura', D);
-    return h('div', { class: 'cartao concluir' + (feito ? ' completo' : '') },
-      feito ? h('div', null, h('b', null, '✓ Dia ' + CL.br(D) + ' concluído'), h('br'), h('small', null, (v.pend ? 'aguardando envio' : 'por ' + v.por + ' em ' + dataHora(v.t))),
-        pode ? h('div', null, h('button', { class: 'link', onclick: function () { marcar(u.id, 'assinatura', D, 'ok', 0); } }, 'desfazer')) : null)
-        : h('button', { class: 'botao', disabled: !pode, onclick: function () { marcar(u.id, 'assinatura', D, 'ok', 1); } }, 'Concluí o dia ' + CL.br(D).slice(0, 5)));
-  }
-
-  /* ---------- responsável ---------- */
-  function telaAdmin() {
-    var abas = h('div', { class: 'abas' }, [['painel', 'Painel'], ['dia', 'Ver dia'], ['lotes', 'Lotes'], ['imprimir', 'Imprimir']].filter(function (a) { return a[0] !== 'lotes' || admin(); }).map(function (a) {
-      return h('button', { class: S.aba === a[0] ? 'sel' : '', onclick: function () { S.aba = a[0]; pintar(); } }, a[1]);
-    }));
-    var corpo = S.aba === 'painel' ? telaPainel() : S.aba === 'dia' ? telaDia(true) : S.aba === 'lotes' ? telaLotes() : telaImprimir();
-    return h('div', null, abas, corpo);
-  }
-
-  function progresso(u, ficha, ref) {
-    var t = 0, f = 0;
-    itensDa(ficha).forEach(function (x) { if (x.tipo !== 'check') return; t++; var v = val(u, ficha, ref, x.id); if (v && CL.marcado(v.v)) f++; });
-    return { t: t, f: f };
-  }
-  function pill(rot, p) {
-    if (!p || !p.t) return null;
-    return h('span', { class: 'pill ' + (p.f === p.t ? 'ok' : p.f ? 'meio' : 'nada') }, rot + ' ' + p.f + '/' + p.t);
-  }
-
+  /* ---------- painel ---------- */
   function telaPainel() {
     var D = hoje(), ontem = CL.addDays(D, -1), box = h('div', null);
-    box.appendChild(h('p', { class: 'dica' }, 'Atualiza sozinho a cada minuto enquanto esta tela estiver aberta.'));
+    box.appendChild(h('h2', { class: 'titulo-l' }, 'Hoje, ' + CL.br(D).slice(0, 5)));
+    box.appendChild(h('p', { class: 'apoio', style: 'margin:0 0 4px' }, 'Atualiza sozinho a cada minuto enquanto esta tela estiver aberta.'));
     S.boot.unidades.forEach(function (u) {
       var avs = aviariosDe(u), ult = 0, ocorr = [];
       Object.keys(S.estado).forEach(function (k) {
@@ -348,61 +412,66 @@
         var e = S.estado[k]; if (e.rc > ult && e.s !== 'correcao' && e.por !== S.boot.nome) ult = e.rc;
       });
       [D, ontem, CL.addDays(D, -2)].forEach(function (d) {
-        itensDa('diaria').forEach(function (x) { if (x.tipo !== 'texto') return; var v = val(u.id, 'diaria', d, x.id); if (v && v.v) ocorr.push(CL.br(d).slice(0, 5) + ': ' + v.v); });
+        itensDa('diaria').forEach(function (x) { if (x.tipo !== 'texto') return; var v = val(u.id, 'diaria', d, x.id); if (v && v.v) ocorr.push({ d: CL.br(d).slice(0, 5), t: v.v }); });
       });
-      function linha(d, rot) {
-        var a = val(u.id, 'assinatura', d, 'ok'), pills = [pill('Diária', progresso(u.id, 'diaria', d))];
+      function bloco(d, rot) {
+        var a = val(u.id, 'assinatura', d, 'ok'), linhas = [['Ficha diária', progresso(u.id, 'diaria', d)]];
         avs.forEach(function (av) {
-          var f2 = CL.fases(S.boot.lotes, av.id, d), n = av.nome ? av.nome + ' ' : '';
-          if (f2.alojado) pills.push(pill(n + 'alojamento', progresso(av.id, 'alojamento', d)));
-          if (f2.forno) pills.push(pill(n + 'forno', progresso(av.id, 'forno', d)));
+          var f2 = CL.fases(S.boot.lotes, av.id, d), n = av.nome ? av.nome + ' · ' : '';
+          if (f2.alojado) linhas.push([n + 'Alojamento', progresso(av.id, 'alojamento', d)]);
+          if (f2.forno) linhas.push([n + 'Forno', progresso(av.id, 'forno', d)]);
         });
-        pills.push(h('span', { class: 'pill ' + (a && CL.marcado(a.v) ? 'ok' : 'nada') }, a && CL.marcado(a.v) ? 'Concluído ' + hora(a.t) : 'Não concluído'));
-        return h('div', { class: 'plinha' }, h('b', null, rot), pills);
+        return [h('div', { class: 'sub' }, rot),
+          h('div', { class: 'linhas' }, linhas.map(function (l) { return h('div', { class: 'lin' }, h('span', null, l[0]), barra(l[1]), h('span', { class: 'n' }, l[1].f + '/' + l[1].t)); })),
+          h('div', { class: 'chips' }, a && CL.marcado(a.v) ? h('span', { class: 'chip ok' }, ic('feitoTudo'), 'Concluído ' + hora(a.t)) : h('span', { class: 'chip nao' }, ic('relogio'), 'Não concluído'))];
       }
-      box.appendChild(h('div', { class: 'cartao' },
-        h('div', { class: 'tit' }, h('b', null, u.nome), avs.map(function (av) { return h('small', null, (av.nome ? av.nome + ': ' : '') + textoFase(CL.fases(S.boot.lotes, av.id, D), D)); })),
-        linha(D, 'Hoje'), linha(ontem, 'Ontem'),
-        h('div', { class: 'plinha' }, h('b', null, 'Semana'), pill('Semanal', progresso(u.id, 'semanal', CL.mondayOf(D)))),
-        h('small', { class: 'meta' }, ult ? 'Último envio do granjeiro: ' + dataHora(ult) : 'Ainda sem envios do granjeiro'),
-        ocorr.length ? h('div', { class: 'ocorr' }, h('b', null, 'Ocorrências'), ocorr.map(function (o) { return h('div', null, o); })) : null,
-        h('button', { class: 'botao sec', onclick: function () { S.unidade = u.id; S.dia = D; S.diaAuto = true; S.aba = 'dia'; pintar(); } }, 'Ver o dia')));
+      var ps = progresso(u.id, 'semanal', CL.mondayOf(D));
+      box.appendChild(h('div', { class: 'painel-card' },
+        h('h3', null, u.nome),
+        avs.map(function (av) { return blocoAviario(av, D); }).map(function (el) { el.style.marginTop = '10px'; return el; }),
+        bloco(D, 'Hoje'), bloco(ontem, 'Ontem'),
+        h('div', { class: 'sub' }, 'Semana'),
+        h('div', { class: 'linhas' }, h('div', { class: 'lin' }, h('span', null, 'Ficha semanal'), barra(ps), h('span', { class: 'n' }, ps.f + '/' + ps.t))),
+        h('div', { class: 'chips' }, h('span', { class: 'chip' }, ic('nuvemOk'), ult ? 'Último envio ' + dataHora(ult) : 'Ainda sem envios')),
+        ocorr.length ? h('div', { class: 'ocorr' }, h('b', null, ic('alerta'), 'Ocorrências'), ocorr.map(function (o) { return h('div', null, h('b', { style: 'display:inline' }, o.d + ': '), o.t); })) : null,
+        h('div', { class: 'acoes' }, h('button', { class: 'btn tonal', onclick: function () { S.unidade = u.id; S.dia = D; S.diaAuto = true; S.aba = 'dia'; pintar(); window.scrollTo(0, 0); } }, ic('dia'), 'Ver o dia'))));
     });
     return box;
   }
 
   /* ---------- lotes ---------- */
   async function salvarLote(u, lote, campos) {
-    if (!navigator.onLine) { alert('Precisa de internet para alterar os lotes.'); return; }
+    if (!navigator.onLine) { dialogo('Sem internet', 'Precisa de internet para alterar os lotes.'); return; }
     try {
       var cfg = await Core.get('cfg');
       var r = await fetch(cfg.api, { method: 'POST', body: JSON.stringify({ c: cfg.c, lote: { u: u, lote: lote, campos: campos }, boot: true, desde: (await Core.get('cursor')) || 0 }) });
       var j = await r.json(); if (!j.ok) throw new Error(j.erro);
       await Core.put('boot', j.boot);
       await carregar(); pintar();
-    } catch (e) { alert('Não salvou: ' + (e.message || e)); }
+    } catch (e) { dialogo('Não salvou', String(e.message || e)); }
   }
 
   function telaLotes() {
-    var box = h('div', null, h('p', { class: 'dica' }, 'As fichas que cada aviário vê dependem destas datas. Ao apagar uma data, o campo fica em branco.'));
-    var campos = [['prep', 'Início da preparação'], ['aloj', 'Alojamento'], ['fimForno', 'Fim do forno (em branco = 15 dias)'], ['apanha', 'Início da apanha'], ['fimVazio', 'Fim do vazio sanitário']];
+    var box = h('div', null, h('h2', { class: 'titulo-l' }, 'Datas dos lotes'),
+      h('p', { class: 'apoio', style: 'margin:0 0 8px' }, 'As fichas que aparecem para cada aviário dependem destas datas. Altere quando a Seara confirmar.'));
+    var campos = [['prep', 'Início da preparação'], ['aloj', 'Alojamento'], ['fimForno', 'Fim do forno (vazio = 15 dias)'], ['apanha', 'Início da apanha'], ['fimVazio', 'Fim do vazio sanitário']];
     S.boot.unidades.forEach(function (u) {
       aviariosDe(u).forEach(function (av) {
         var ls = CL.lotesDa(S.boot.lotes, av.id).slice(-2);
-        var card = h('div', { class: 'cartao' }, h('div', { class: 'tit' }, h('b', null, u.nome + (av.nome ? ' · ' + av.nome : ''))));
+        var card = h('div', { class: 'painel-card' }, h('h3', null, u.nome + (av.nome ? ' · ' + av.nome : '')));
         ls.forEach(function (l) {
-          card.appendChild(h('div', { class: 'secao' }, 'Lote ' + l.lote));
+          card.appendChild(h('div', { class: 'sub' }, 'Lote ' + l.lote));
           campos.forEach(function (c) {
-            card.appendChild(h('label', { class: 'linha' }, h('span', null, c[1]),
+            card.appendChild(h('label', { class: 'campo-wrap', style: 'padding:8px 0' }, h('span', null, c[1]),
               h('input', { type: 'date', class: 'campo', value: l[c[0]] || '', onchange: function (e) { var o = {}; o[c[0]] = e.target.value; salvarLote(av.id, l.lote, o); } })));
           });
         });
-        var ult = ls.length ? Number(ls[ls.length - 1].lote) : 0;
-        var prox = ult ? String(ult % 100 === 99 ? ult + 1 : ult + 1) : '';
-        card.appendChild(h('button', { class: 'botao sec', onclick: function () {
-          var n = prompt('Número do novo lote (ex.: ' + (prox || '2607') + ')', prox);
-          if (n && /^\d{4}$/.test(n.trim())) salvarLote(av.id, n.trim(), {});
-        } }, '+ Cadastrar próximo lote'));
+        var ult = ls.length ? Number(ls[ls.length - 1].lote) : 0, prox = ult ? String(ult + 1) : '';
+        card.appendChild(h('div', { class: 'acoes' }, h('button', { class: 'btn tonal', onclick: function () {
+          dialogo('Próximo lote', u.nome + (av.nome ? ' · ' + av.nome : '') + ' — número com 4 dígitos (ano + sequência).', { valor: prox, inputmode: 'numeric', placeholder: '2607' }, 'Cadastrar', function (n) {
+            if (/^\d{4}$/.test(n)) salvarLote(av.id, n, {}); else dialogo('Número inválido', 'Use 4 dígitos, por exemplo 2607.');
+          });
+        } }, ic('mais'), 'Cadastrar próximo lote')));
         box.appendChild(card);
       });
     });
@@ -420,20 +489,23 @@
     var porAviario = ['forno', 'lote'].indexOf(I.tipo) >= 0, precisaLote = ['forno', 'lote', 'racao'].indexOf(I.tipo) >= 0;
     var lotes = CL.lotesDa(S.boot.lotes, porAviario ? I.av : avs[0].id);
     if ((!I.lote || lotes.every(function (l) { return l.lote !== I.lote; })) && lotes.length) I.lote = lotes[lotes.length - 1].lote;
-    var form = h('div', { class: 'cartao noprint' },
-      h('label', { class: 'linha' }, h('span', null, 'Núcleo'), h('select', { class: 'campo', onchange: function (e) { I.u = e.target.value; I.av = null; I.dados = null; pintar(); } },
+    function campo(rot, el) { return h('label', { class: 'campo-wrap', style: 'padding:8px 0' }, h('span', null, rot), el); }
+    var form = h('div', { class: 'painel-card noprint' }, h('h3', null, 'Gerar ficha para imprimir'),
+      h('p', { class: 'apoio', style: 'margin:2px 0 6px' }, 'Sai no mesmo modelo das fichas de papel, com as marcações feitas no celular.'),
+      campo('Núcleo', h('select', { class: 'campo', onchange: function (e) { I.u = e.target.value; I.av = null; I.dados = null; pintar(); } },
         us.map(function (x) { return h('option', { value: x.id, selected: x.id === I.u }, x.nome); }))),
-      h('label', { class: 'linha' }, h('span', null, 'Ficha'), h('select', { class: 'campo', onchange: function (e) { I.tipo = e.target.value; I.dados = null; pintar(); } },
-        [['semana', 'Ficha diária da semana (frente e verso)'], ['semanal', 'Ficha semanal (folha de 9 semanas)'], ['forno', 'Ficha do forno do lote'],
+      campo('Ficha', h('select', { class: 'campo', onchange: function (e) { I.tipo = e.target.value; I.dados = null; pintar(); } },
+        [['semana', 'Ficha diária da semana (frente e verso)'], ['semanal', 'Ficha semanal (9 semanas)'], ['forno', 'Ficha do forno do lote'],
          ['lote', 'Preparação, apanha e vazio do lote'], ['racao', 'Recebimento de ração do lote']].map(function (o) { return h('option', { value: o[0], selected: o[0] === I.tipo }, o[1]); }))),
-      porAviario && avs.length > 1 ? h('label', { class: 'linha' }, h('span', null, 'Aviário'), h('select', { class: 'campo', onchange: function (e) { I.av = e.target.value; I.dados = null; pintar(); } },
+      porAviario && avs.length > 1 ? campo('Aviário', h('select', { class: 'campo', onchange: function (e) { I.av = e.target.value; I.dados = null; pintar(); } },
         avs.map(function (a) { return h('option', { value: a.id, selected: a.id === I.av }, a.nome); }))) : null,
       precisaLote
-        ? h('label', { class: 'linha' }, h('span', null, 'Lote'), h('select', { class: 'campo', onchange: function (e) { I.lote = e.target.value; I.dados = null; pintar(); } },
+        ? campo('Lote', h('select', { class: 'campo', onchange: function (e) { I.lote = e.target.value; I.dados = null; pintar(); } },
           lotes.map(function (l) { return h('option', { value: l.lote, selected: l.lote === I.lote }, l.lote); })))
-        : h('label', { class: 'linha' }, h('span', null, 'Qualquer dia do período'), h('input', { type: 'date', class: 'campo', value: I.data, onchange: function (e) { I.data = e.target.value; I.dados = null; pintar(); } })),
-      h('button', { class: 'botao', disabled: I.carregando, onclick: gerarImpressao }, I.carregando ? 'Buscando…' : 'Gerar ficha'),
-      I.dados ? h('button', { class: 'botao sec', onclick: function () { window.print(); } }, 'Imprimir / salvar PDF') : null);
+        : campo('Qualquer dia do período', h('input', { type: 'date', class: 'campo', value: I.data, onchange: function (e) { I.data = e.target.value; I.dados = null; pintar(); } })),
+      h('div', { class: 'acoes' },
+        h('button', { class: 'btn', disabled: I.carregando, onclick: gerarImpressao }, ic('nota'), I.carregando ? 'Buscando…' : 'Gerar ficha'),
+        I.dados ? h('button', { class: 'btn tonal', onclick: function () { window.print(); } }, ic('imprimir'), 'Imprimir / PDF') : null));
     return h('div', null, form, I.dados ? h('div', { id: 'impressao' }, montarImpressao()) : null);
   }
 
@@ -447,7 +519,7 @@
       var sf = semanalFolha(I.u, I.data);
       for (var w = 0; w < 9; w++) { var m = CL.addDays(sf.inicioFolha, w * 7); q.refs.push(m, 'semanal@' + m); }
     } else if (I.tipo === 'forno') {
-      if (!L || !L.aloj) { alert('Esse lote ainda não tem data de alojamento.'); return; }
+      if (!L || !L.aloj) { dialogo('Sem data', 'Esse lote ainda não tem data de alojamento.'); return; }
       q.de = CL.addDays(L.aloj, -1); q.ate = CL.fimForno(L);
       q.refs.push(L.lote, 'forno_inicio@' + L.lote, 'forno_fim@' + L.lote);
       for (var d = q.de; d <= q.ate; d = CL.addDays(d, 1)) q.refs.push('forno@' + d);
@@ -461,7 +533,7 @@
       var linhas = await Core.historico(q), est = {};
       linhas.forEach(function (a) { CL.juntar(est, a[0], { v: a[1], t: a[2], s: a[3], por: a[4], rc: a[5] }); });
       I.dados = { est: est, lote: L, q: q };
-    } catch (e) { alert('Não consegui buscar os dados: ' + (e.message || e) + '. Precisa de internet para gerar a ficha.'); }
+    } catch (e) { dialogo('Não consegui buscar os dados', String(e.message || e) + '. Precisa de internet para gerar a ficha.'); }
     I.carregando = false; pintar();
   }
 
@@ -470,21 +542,35 @@
     return CL.semanaDaFicha(un.semanalInicio || SEMANAL_PADRAO, D) || { s: 1, inicioFolha: CL.mondayOf(D), fimFolha: CL.addDays(CL.mondayOf(D), 62) };
   }
 
+  /* Monta as folhas no mesmo modelo das fichas do Word */
   function montarImpressao() {
     var I = S.imp, est = I.dados.est, u = I.u, un = S.boot.unidades.filter(function (x) { return x.id === u; })[0];
     var UK = u, AVN = '';
     var vv = function (f, r, i) { return est[CL.chave(UK, f, r, i)] || null; };
     var marca = function (f, r, i) { var v = vv(f, r, i); return v && CL.marcado(v.v) ? '✓' : ''; };
     var out = [];
-    function cab(titulo, lote, periodo) {
-      return [h('h3', { class: 'ptit' }, titulo), h('table', { class: 'pcab' }, h('tr', null,
-        h('td', null, 'Núcleo: ', h('b', null, un.nome + (AVN ? ' · ' + AVN : ''))), h('td', null, 'Lote nº: ', h('b', null, lote || '—')), h('td', null, periodo)))];
+    function quem(fichas) {
+      var n = {};
+      Object.keys(est).forEach(function (k) { var p = k.split('|'); if (fichas.indexOf(p[1]) >= 0 && p[1] !== 'conferido' && est[k].s !== 'correcao') n[primeiroNome(est[k].por)] = 1; });
+      return Object.keys(n).join(', ');
+    }
+    function cab(titulo, subt, lote, periodo, fichas) {
+      return [h('div', { class: 'ptit' }, titulo), subt ? h('div', { class: 'psubt' }, subt) : null, h('hr', { class: 'pregra' }),
+        h('table', { class: 'pcab' }, h('tr', null,
+          h('td', null, 'Funcionário(a): ', h('span', null, quem(fichas))),
+          h('td', null, 'Núcleo: ', h('span', null, un.nome.replace(/^Núcleo /, '') + (AVN ? ' · ' + AVN : ''))),
+          h('td', null, 'Lote nº: ', h('span', null, lote || '—')),
+          h('td', null, 'Dia: ', h('span', null, periodo || ''))))];
+    }
+    function assin(rotEsq, rotDir) {
+      return h('div', { class: 'passin' }, h('div', null, h('small', null, rotEsq || ''), 'Assinatura do(a) funcionário(a)'), h('div', null, h('small', null, rotDir || ''), 'Conferido pelo responsável'));
     }
     function tabelaDias(f, cols, rot, extras) {
       var itens = itensDa(f).filter(function (x) { return x.tipo === 'check'; }), secao = null;
-      var t = h('table', { class: 'ptab' }, h('tr', null, h('th', null, 'Tarefa'), cols.map(function (c, k) { var pr = String(rot[k]).split(' '); return h('th', { class: 'c' }, pr[0], pr[1] ? h('br') : null, pr[1] || ''); })));
+      var secoes = itens.reduce(function (a, x) { if (a.indexOf(x.secao) < 0) a.push(x.secao); return a; }, []);
+      var t = h('table', { class: 'ptab' }, h('tr', null, h('th', null, 'Tarefa'), cols.map(function (c, k) { return h('th', { class: 'c' }, rot[k]); })));
       itens.forEach(function (x) {
-        if (x.secao !== secao) { secao = x.secao; t.appendChild(h('tr', { class: 'psec' }, h('td', { colspan: cols.length + 1 }, secao))); }
+        if (secoes.length > 1 && x.secao !== secao) { secao = x.secao; t.appendChild(h('tr', { class: 'psec' }, h('td', { colspan: cols.length + 1 }, secao))); }
         t.appendChild(h('tr', null, h('td', null, x.texto), cols.map(function (c) { return h('td', { class: 'c' }, c === null ? '—' : marca(f, c, x.id)); })));
       });
       (extras || []).forEach(function (tr) { t.appendChild(tr); });
@@ -492,80 +578,97 @@
     }
     function linhaPor(rotulo, f, cols, i) {
       return h('tr', { class: 'pass' }, h('td', null, rotulo), cols.map(function (c) {
-        var v = c && vv(f, c, i); return h('td', { class: 'c' }, v && CL.marcado(v.v) ? primeiroNome(v.por) + ' ' + hora(v.t) : '');
+        var v = c && vv(f, c, i); return h('td', { class: 'c' }, v && CL.marcado(v.v) ? [primeiroNome(v.por), h('br'), hora(v.t)] : '');
       }));
     }
     function listaLote(f, ref, titulo) {
-      var t = h('table', { class: 'ptab' }, h('tr', null, h('th', null, titulo), h('th', { class: 'c' }, '✓'), h('th', null, 'Quando'), h('th', null, 'Quem')));
+      var t = h('table', { class: 'ptab' }, h('tr', null, h('th', { class: 'c' }, '✓'), h('th', null, titulo), h('th', { class: 'c', style: 'width:62px' }, 'Quando'), h('th', { class: 'c', style: 'width:56px' }, 'Quem')));
       itensDa(f).forEach(function (x) {
         var v = vv(f, ref, x.id);
         if (x.tipo === 'aviso') return t.appendChild(h('tr', null, h('td', { colspan: 4, class: 'paviso' }, x.texto)));
-        if (x.tipo !== 'check') return t.appendChild(h('tr', null, h('td', null, x.texto), h('td', { colspan: 3 }, v ? v.v : '')));
+        if (x.tipo !== 'check') return;
         var ok = v && CL.marcado(v.v);
-        t.appendChild(h('tr', null, h('td', null, x.texto), h('td', { class: 'c' }, ok ? '✓' : ''), h('td', null, ok ? dataHora(v.t) : ''), h('td', null, ok ? primeiroNome(v.por) : '')));
+        t.appendChild(h('tr', null, h('td', { class: 'c' }, ok ? '✓' : ''), h('td', null, x.texto), h('td', { class: 'c', style: 'font-size:7pt;font-weight:400;color:#000' }, ok ? dataHora(v.t) : ''), h('td', { class: 'c', style: 'font-size:7pt;font-weight:400;color:#000' }, ok ? primeiroNome(v.por) : '')));
       });
-      var c = vv('conferido', f + '@' + ref, 'ok');
-      return [t, h('p', { class: 'pconf' }, 'Conferido pelo responsável: ', c && CL.marcado(c.v) ? c.por + ' em ' + dataHora(c.t) : '______________________')];
+      return t;
     }
-    function textos(f, refs, rots, titulo) {
+    function conferente(chaves) {
+      var c = null; chaves.forEach(function (k) { var v = est[CL.chave(UK, 'conferido', k, 'ok')]; if (v && CL.marcado(v.v) && (!c || v.t > c.t)) c = v; });
+      return c ? c.por + ' · ' + dataHora(c.t) : '';
+    }
+    function textos(f, refs, rots, titulo, min) {
       var linhas = [];
       itensDa(f).filter(function (x) { return x.tipo === 'texto'; }).forEach(function (x) {
         refs.forEach(function (r, k) { var v = vv(f, r, x.id); if (v && v.v) linhas.push(h('div', null, h('b', null, rots[k] + ': '), v.v)); });
       });
-      return h('div', { class: 'pocorr' }, h('b', null, titulo), linhas.length ? linhas : h('div', null, 'Nenhuma.'));
+      while (linhas.length < (min || 4)) linhas.push(h('div', null, ''));
+      return h('div', { class: 'pocorr' }, h('b', null, titulo), linhas);
     }
 
     if (I.tipo === 'semana') {
       var seg = I.dados.q.de, ds = [], rot = [];
-      for (var k = 0; k < 7; k++) { ds.push(CL.addDays(seg, k)); rot.push(DIAS[k] + ' ' + CL.br(ds[k]).slice(0, 5)); }
-      var periodo = 'Dia: ' + CL.br(seg) + ' até ' + CL.br(ds[6]);
+      for (var k = 0; k < 7; k++) { ds.push(CL.addDays(seg, k)); rot.push(DIAS[k]); }
+      var periodo = CL.br(seg) + ' até ' + CL.br(ds[6]);
       var avsI = aviariosDe(un), lotesSem = {};
       avsI.forEach(function (av) { ds.forEach(function (d) { var f = CL.fases(S.boot.lotes, av.id, d); if (f.alojado) lotesSem[f.alojado.lote] = 1; }); });
-      out.push(h('section', { class: 'pfolha' }, cab('FICHA DIÁRIA — MARCAR TODO DIA', Object.keys(lotesSem).join(' e '), periodo),
-        tabelaDias('diaria', ds, rot, [linhaPor('Dia concluído', 'assinatura', ds, 'ok'), linhaPor('Conferido', 'conferido', ds.map(function (d) { return 'diaria@' + d; }), 'ok')]),
-        textos('diaria', ds, rot, 'Ocorrências / não conformidades')));
+      var concl = ds.map(function (d) { var a = vv('assinatura', d, 'ok'); return a && CL.marcado(a.v) ? primeiroNome(a.por) : ''; }).filter(Boolean);
+      out.push(h('section', { class: 'pfolha' }, cab('FICHA DIÁRIA — MARCAR TODO DIA', null, Object.keys(lotesSem).join(' e '), periodo, ['diaria', 'assinatura']),
+        tabelaDias('diaria', ds, rot.map(function (r, i) { return r; }), [linhaPor('Dia concluído', 'assinatura', ds, 'ok')]),
+        textos('diaria', ds, ds.map(function (d, i) { return DIAS[i] + ' ' + CL.br(d).slice(0, 5); }), 'OCORRÊNCIAS / NÃO CONFORMIDADES DA SEMANA', 3),
+        assin(Array.from(new Set(concl)).join(', '), conferente(ds.map(function (d) { return 'diaria@' + d; })))));
       avsI.forEach(function (av) {
         var colsA = ds.map(function (d) { return CL.fases(S.boot.lotes, av.id, d).alojado ? d : null; });
         if (!colsA.some(Boolean)) return;
         UK = av.id; AVN = av.nome;
         var lt = {}; ds.forEach(function (d) { var f = CL.fases(S.boot.lotes, av.id, d); if (f.alojado) lt[f.alojado.lote] = 1; });
-        out.push(h('section', { class: 'pfolha' }, cab('FICHA DIÁRIA — MARCAR TODO DIA DURANTE O ALOJAMENTO', Object.keys(lt).join(' e '), periodo),
-          tabelaDias('alojamento', colsA, rot, [linhaPor('Conferido', 'conferido', colsA.map(function (d) { return d && 'alojamento@' + d; }), 'ok')])));
+        out.push(h('section', { class: 'pfolha' }, cab('FICHA DIÁRIA — MARCAR TODO DIA DURANTE O ALOJAMENTO', null, Object.keys(lt).join(' e '), periodo, ['alojamento']),
+          tabelaDias('alojamento', colsA, rot), assin(quem(['alojamento']), conferente(ds.map(function (d) { return 'alojamento@' + d; })))));
       });
       UK = u; AVN = '';
     } else if (I.tipo === 'semanal') {
       var sf = semanalFolha(u, I.data), ms = [], rs = [];
-      for (var w = 0; w < 9; w++) { ms.push(CL.addDays(sf.inicioFolha, w * 7)); rs.push('S' + (w + 1) + ' ' + CL.br(CL.addDays(ms[w], 2)).slice(0, 5)); }
-      out.push(h('section', { class: 'pfolha' }, cab('FICHA SEMANAL — MARCAR UMA VEZ POR SEMANA', '', 'Dia: ' + CL.br(CL.addDays(ms[0], 2)) + ' até ' + CL.br(CL.addDays(ms[8], 2))),
-        tabelaDias('semanal', ms, rs, [linhaPor('Conferido', 'conferido', ms.map(function (m) { return 'semanal@' + m; }), 'ok')]),
-        itensDa('semanal').filter(function (x) { return x.tipo === 'aviso'; }).map(function (x) { return h('div', { class: 'paviso' }, x.texto); })));
+      for (var w = 0; w < 9; w++) { ms.push(CL.addDays(sf.inicioFolha, w * 7)); rs.push('S' + (w + 1)); }
+      out.push(h('section', { class: 'pfolha' }, cab('FICHA SEMANAL — MARCAR UMA VEZ POR SEMANA', 'Uma coluna por semana do lote. Uma folha cobre o lote inteiro.', '', CL.br(CL.addDays(ms[0], 2)) + ' até ' + CL.br(CL.addDays(ms[8], 2)), ['semanal']),
+        tabelaDias('semanal', ms, rs, [h('tr', { class: 'pass' }, h('td', null, 'Quarta-feira'), ms.map(function (m) { return h('td', { class: 'c' }, CL.br(CL.addDays(m, 2)).slice(0, 5)); }))]),
+        itensDa('semanal').filter(function (x) { return x.tipo === 'aviso'; }).map(function (x) { return h('div', { class: 'paviso' }, x.texto); }),
+        assin(quem(['semanal']), conferente(ms.map(function (m) { return 'semanal@' + m; })))));
     } else if (I.tipo === 'forno') {
       UK = I.av; AVN = I.av.split(':')[1] || '';
       var L = I.dados.lote, dd = [], rr = [];
-      for (var d = I.dados.q.de; d <= I.dados.q.ate; d = CL.addDays(d, 1)) { dd.push(d); rr.push(DIAS[CL.weekday(d)] + ' ' + CL.br(d).slice(0, 5)); }
-      out.push(h('section', { class: 'pfolha largo' }, cab('FICHA DO FORNO — FASE DE AQUECIMENTO', L.lote, 'Dia: ' + CL.br(dd[0]) + ' até ' + CL.br(dd[dd.length - 1])),
-        listaLote('forno_inicio', L.lote, 'Início do aquecimento'),
-        tabelaDias('forno', dd, rr),
-        listaLote('forno_fim', L.lote, 'Ao terminar o aquecimento')));
+      for (var d = I.dados.q.de; d <= I.dados.q.ate; d = CL.addDays(d, 1)) { dd.push(d); rr.push(DIAS[CL.weekday(d)].toUpperCase()); }
+      out.push(h('section', { class: 'pfolha largo' }, cab('FICHA DO FORNO — FASE DE AQUECIMENTO', 'Usar apenas enquanto o forno estiver em operação.', L.lote, CL.br(dd[0]) + ' até ' + CL.br(dd[dd.length - 1]), ['forno_inicio', 'forno', 'forno_fim']),
+        itensDa('forno_inicio').filter(function (x) { return x.tipo === 'aviso'; }).map(function (x) { return h('div', { class: 'paviso' }, x.texto); }),
+        h('div', { class: 'ptit', style: 'font-size:9pt;text-align:left;margin-top:8px' }, 'INÍCIO DO AQUECIMENTO'), listaLote('forno_inicio', L.lote, 'Tarefa'),
+        h('div', { class: 'ptit', style: 'font-size:9pt;text-align:left' }, 'CONTROLE DIÁRIO DO AQUECIMENTO'),
+        tabelaDias('forno', dd, rr, [h('tr', { class: 'pass' }, h('td', null, 'Data'), dd.map(function (x) { return h('td', { class: 'c' }, CL.br(x).slice(0, 5)); }))]),
+        h('div', { class: 'ptit', style: 'font-size:9pt;text-align:left' }, 'AO TERMINAR O AQUECIMENTO'), listaLote('forno_fim', L.lote, 'Tarefa'),
+        assin(quem(['forno_inicio', 'forno', 'forno_fim']), conferente(['forno_inicio@' + L.lote, 'forno_fim@' + L.lote].concat(dd.map(function (x) { return 'forno@' + x; }))))));
     } else if (I.tipo === 'lote') {
       UK = I.av; AVN = I.av.split(':')[1] || '';
-      out.push(h('section', { class: 'pfolha' }, cab('FICHA DE PREPARAÇÃO PARA O ALOJAMENTO', I.lote, ''), listaLote('preparacao', I.lote, 'Preparação para o alojamento')));
-      out.push(h('section', { class: 'pfolha' }, cab('FICHA DE APANHA / ABATE E VAZIO SANITÁRIO', I.lote, ''), listaLote('apanha', I.lote, 'Apanha e abate'), listaLote('vazio', I.lote, 'Vazio sanitário')));
+      out.push(h('section', { class: 'pfolha' }, cab('FICHA DE PREPARAÇÃO PARA O ALOJAMENTO', 'Uma vez por lote, antes da chegada dos pintinhos.', I.lote, '', ['preparacao']),
+        listaLote('preparacao', I.lote, 'PREPARAÇÃO PARA O ALOJAMENTO'), textos('preparacao', [I.lote], ['Pendência'], 'OCORRÊNCIAS / PENDÊNCIAS', 4),
+        assin(quem(['preparacao']), conferente(['preparacao@' + I.lote]))));
+      out.push(h('section', { class: 'pfolha' }, cab('FICHA DE APANHA / ABATE E VAZIO SANITÁRIO', 'Uma vez por lote, ao final.', I.lote, '', ['apanha', 'vazio']),
+        listaLote('apanha', I.lote, 'APANHA E ABATE (retirada das aves)'), listaLote('vazio', I.lote, 'VAZIO SANITÁRIO (entre lotes)'),
+        textos('vazio', [I.lote], ['Registro'], 'OCORRÊNCIAS / QUEBRAS E DANOS', 4),
+        assin(quem(['apanha', 'vazio']), conferente(['apanha@' + I.lote, 'vazio@' + I.lote]))));
     } else if (I.tipo === 'racao') {
       var refs = {}; Object.keys(est).forEach(function (k) { var p = k.split('|'); if (p[1] === 'racao') refs[p[2]] = 1; });
       var lista = Object.keys(refs).sort(function (a, b) { return parseInt(a.split('#')[1], 36) - parseInt(b.split('#')[1], 36); });
       for (var g = 0; g < Math.max(1, lista.length); g += 8) {
-        var grupo = lista.slice(g, g + 8), t = h('table', { class: 'ptab' }, h('tr', null, h('th', null, 'Entrega →'), grupo.map(function (r, k) { return h('th', { class: 'c' }, String(g + k + 1)); })));
+        var grupo = lista.slice(g, g + 8), cols = []; for (var c = 0; c < 8; c++) cols.push(grupo[c] || null);
+        var t = h('table', { class: 'ptab' }, h('tr', null, h('th', null, 'Entrega →'), cols.map(function (r, k) { return h('th', { class: 'c' }, String(g + k + 1)); })));
         itensDa('racao').forEach(function (x) {
           if (x.tipo === 'texto') return;
-          if (x.tipo === 'aviso') return t.appendChild(h('tr', null, h('td', { colspan: grupo.length + 1, class: 'paviso' }, x.texto)));
-          t.appendChild(h('tr', null, h('td', null, x.texto), grupo.map(function (r) {
-            var v = vv('racao', r, x.id); if (!v) return h('td', { class: 'c' }, '');
-            return h('td', { class: 'c' }, x.tipo === 'check' ? (CL.marcado(v.v) ? '✓' : '') : x.tipo === 'data' ? CL.br(v.v).slice(0, 5) : v.v);
+          if (x.tipo === 'aviso') return t.appendChild(h('tr', null, h('td', { colspan: 9, class: 'paviso' }, x.texto)));
+          t.appendChild(h('tr', null, h('td', null, x.texto), cols.map(function (r) {
+            var v = r && vv('racao', r, x.id); if (!v) return h('td', { class: 'c' }, '');
+            return h('td', { class: 'c', style: x.tipo === 'check' ? null : 'font-size:7pt;font-weight:400;color:#000' }, x.tipo === 'check' ? (CL.marcado(v.v) ? '✓' : '') : x.tipo === 'data' ? CL.br(v.v).slice(0, 5) : v.v);
           })));
         });
-        out.push(h('section', { class: 'pfolha' }, cab('FICHA DE RECEBIMENTO DE RAÇÃO', I.lote, ''), t,
-          textos('racao', grupo, grupo.map(function (r, k) { return 'Entrega ' + (g + k + 1); }), 'Ocorrências no recebimento')));
+        out.push(h('section', { class: 'pfolha' }, cab('FICHA DE RECEBIMENTO DE RAÇÃO', 'Uma coluna por entrega. Preencher no momento da descarga.', I.lote, '', ['racao']), t,
+          textos('racao', grupo, grupo.map(function (r, k) { return 'Entrega ' + (g + k + 1); }), 'OCORRÊNCIAS NO RECEBIMENTO', 4),
+          assin(quem(['racao']), conferente(grupo.map(function (r) { return 'racao@' + r; })))));
       }
     }
     out.push(h('p', { class: 'prodape' }, 'Gerado pelo app em ' + dataHora(Date.now()) + '. ✓ = marcado pelo granjeiro no celular.'));
@@ -591,7 +694,8 @@
       if (S.cfg) enviar(true);
     }
     window.addEventListener('online', function () { enviar(false); });
-    window.addEventListener('offline', pintarStatus);
+    window.addEventListener('offline', function () { pintarStatus(); pintarFaixas(); });
+    window.addEventListener('scroll', function () { document.getElementById('appbar').classList.toggle('rolou', window.scrollY > 4); }, { passive: true });
     document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible') enviar(true); });
     document.addEventListener('focusout', function () { setTimeout(function () { if (S.renderPendente) pintar(); }, 50); });
     setInterval(function () {
@@ -605,10 +709,10 @@
     }
     window.addEventListener('beforeinstallprompt', function (e) { e.preventDefault(); S.instalar = e; mostrarInstalar(); });
     mostrarInstalar();
-    document.getElementById('sair').addEventListener('click', async function () {
-      if (S.filaN && !confirm('Ainda há ' + S.filaN + ' marcação(ões) sem enviar. Sair mesmo assim vai perdê-las.')) return;
-      if (!confirm('Trocar de código neste celular?')) return;
-      await Core.limpar(); location.hash = ''; location.reload();
+    document.getElementById('sair').addEventListener('click', function () {
+      dialogo('Trocar de código?', S.filaN ? 'Ainda há ' + S.filaN + ' marcação(ões) sem enviar — elas serão perdidas.' : 'Este celular vai sair do código atual.', null, 'Trocar', async function () {
+        await Core.limpar(); location.hash = ''; location.reload();
+      });
     });
   }
 
@@ -616,9 +720,9 @@
     var el = document.getElementById('instalar');
     var instalado = window.matchMedia('(display-mode: standalone)').matches || navigator.standalone;
     el.textContent = '';
-    if (instalado) return;
-    if (S.instalar) el.appendChild(h('button', { class: 'botao sec', onclick: function () { S.instalar.prompt(); S.instalar = null; mostrarInstalar(); } }, 'Instalar o app neste celular'));
-    else el.appendChild(h('small', null, 'Dica: no menu do navegador, toque em "Adicionar à tela inicial" para usar sem internet.'));
+    if (instalado || !S.cfg) return;
+    if (S.instalar) el.appendChild(h('button', { class: 'btn tonal', onclick: function () { S.instalar.prompt(); S.instalar = null; mostrarInstalar(); } }, ic('baixar'), 'Instalar o app neste celular'));
+    else el.appendChild(h('p', { class: 'apoio' }, 'Dica: no menu do navegador, toque em "Adicionar à tela inicial" para usar sem internet.'));
   }
 
   iniciar();
