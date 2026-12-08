@@ -377,11 +377,14 @@
   function cartaoFicha(u, ficha, ref, titulo, sub) {
     var itens = itensDa(ficha);
     if (!itens.length) return null;
-    var pode = editavel(u.id, ficha, ref), corpo = [], secao = null;
+    var pode = editavel(u.id, ficha, ref), corpo = [], secao = null, ultAviso = null;
     var secoes = itens.reduce(function (a, x) { if (a.indexOf(x.secao) < 0) a.push(x.secao); return a; }, []);
     itens.forEach(function (x) {
-      if (secoes.length > 1 && x.secao !== secao) { secao = x.secao; corpo.push(h('div', { class: 'secao' }, secao)); }
-      corpo.push(campoItem(u, ficha, ref, x, pode));
+      if (secoes.length > 1 && x.secao !== secao) { secao = x.secao; ultAviso = null; corpo.push(h('div', { class: 'secao' }, secao)); }
+      if (x.tipo === 'aviso' && ultAviso) { ultAviso.appendChild(h('span', { class: 'lin-aviso' }, x.texto)); return; }
+      var el = campoItem(u, ficha, ref, x, pode);
+      ultAviso = x.tipo === 'aviso' ? el.querySelector('.txt-aviso') : null;
+      corpo.push(el);
     });
     return cartao(ficha + '@' + ref + '@' + u.id, titulo, sub, progresso(u.id, ficha, ref), pode, corpo, u, ficha, ref);
   }
@@ -418,7 +421,7 @@
   function campoItem(u, ficha, ref, x, pode) {
     var v = val(u.id, ficha, ref, x.id), atual = v ? v.v : '';
     var salvar = function (novo) { if (String(novo) !== String(atual)) marcar(u.id, ficha, ref, x.id, novo); };
-    if (x.tipo === 'aviso') return h('div', { class: 'aviso' }, ic('alerta'), h('span', null, x.texto));
+    if (x.tipo === 'aviso') return h('div', { class: 'aviso' }, ic('alerta'), h('div', { class: 'txt-aviso' }, h('span', { class: 'lin-aviso' }, x.texto)));
     if (x.tipo === 'check') {
       var ok = CL.marcado(atual);
       return h('label', { class: 'item' + (ok ? ' ok' : '') + (pode ? '' : ' bloq') },
