@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#5C3A21">
+<title>Checklist Aviários</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icone-192.png">
+<link rel="apple-touch-icon" href="icone-192.png">
+<style>
+  :root { --cor: #5C3A21; --fundo: #EFE5DA; --papel: #fff; --texto: #2b2019; --suave: #7a6a5e; --ok: #2f7d32; --alerta: #b45309; --borda: #dccdbd; }
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body { margin: 0; font: 16px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background: #f7f2ec; color: var(--texto); }
+  header { position: sticky; top: 0; z-index: 5; background: var(--cor); color: #fff; padding: 10px 16px calc(8px); }
+  header h1 { margin: 0; font-size: 18px; }
+  .status { font-size: 13px; margin-top: 4px; opacity: .95; }
+  .status.off { color: #ffd9a8; }
+  .status .erro { color: #ffd9a8; margin-top: 2px; }
+  main { max-width: 720px; margin: 0 auto; padding: 12px 16px 40px; }
+  .cartao { background: var(--papel); border: 1px solid var(--borda); border-radius: 12px; margin: 12px 0; padding: 0 0 8px; overflow: hidden; }
+  div.cartao { padding: 12px 14px; }
+  .cartao.completo { border-color: #9cc79e; }
+  details.cartao > summary { list-style: none; display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 12px 14px; background: var(--fundo); cursor: pointer; }
+  details.cartao > summary::-webkit-details-marker { display: none; }
+  .tit { display: flex; flex-direction: column; }
+  .tit small, .dica, .meta { color: var(--suave); font-size: 13px; }
+  .prog { font-weight: 700; color: var(--cor); white-space: nowrap; }
+  .completo .prog { color: var(--ok); }
+  .secao { font-size: 13px; font-weight: 700; text-transform: uppercase; color: var(--cor); padding: 10px 14px 2px; }
+  .item { display: flex; gap: 12px; align-items: flex-start; padding: 10px 14px; border-top: 1px solid #f0e8df; }
+  .item input { width: 26px; height: 26px; flex: 0 0 26px; margin: 0; accent-color: var(--ok); }
+  .item span { flex: 1; }
+  .item .meta { display: block; }
+  .item.ok span { color: #3d4a3d; }
+  .item.bloq { opacity: .75; }
+  .linha { display: block; padding: 8px 14px; }
+  .linha > span { display: block; font-size: 14px; margin-bottom: 4px; }
+  .campo { width: 100%; font: inherit; padding: 10px; border: 1px solid var(--borda); border-radius: 8px; background: #fff; }
+  .aviso, .paviso { background: #fff4e5; color: #7a3d00; font-weight: 600; font-size: 14px; padding: 8px 14px; border-top: 1px solid #f3dfc5; }
+  .trava { font-size: 13px; color: var(--alerta); padding: 8px 14px 0; }
+  .botao { display: block; width: 100%; padding: 14px; font: inherit; font-weight: 700; color: #fff; background: var(--cor); border: 0; border-radius: 10px; margin: 8px 0; cursor: pointer; }
+  .botao.sec { background: var(--fundo); color: var(--cor); }
+  .botao:disabled { opacity: .5; }
+  details.cartao .botao { width: calc(100% - 28px); margin: 8px 14px; }
+  .link { background: none; border: 0; color: var(--cor); text-decoration: underline; font: inherit; padding: 4px 0; cursor: pointer; }
+  .topo { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .topo h2 { margin: 4px 0; font-size: 20px; }
+  .troca { white-space: nowrap; font-size: 14px; }
+  .dias { display: flex; gap: 6px; overflow-x: auto; padding: 8px 0; }
+  .dia { flex: 1 0 64px; border: 1px solid var(--borda); background: #fff; border-radius: 10px; padding: 6px 4px; font: inherit; display: flex; flex-direction: column; align-items: center; cursor: pointer; }
+  .dia small { color: var(--suave); }
+  .dia.sel { background: var(--cor); color: #fff; border-color: var(--cor); }
+  .dia.sel small { color: #f1e3d6; }
+  .dia.fechado { opacity: .55; }
+  .info { background: var(--fundo); border-radius: 10px; padding: 10px 12px; font-size: 14px; }
+  .entrega { border-top: 1px solid #f0e8df; }
+  .entrega > summary { padding: 10px 14px; font-weight: 700; cursor: pointer; }
+  .concluir { text-align: center; }
+  .conf { padding: 6px 14px 0; font-size: 14px; }
+  .alerta { background: #fff4e5; border: 1px solid #f3c98b; border-radius: 10px; padding: 10px 12px; margin-top: 10px; font-size: 14px; }
+  .alerta ul { margin: 6px 0; padding-left: 18px; }
+  .vazio { padding: 40px 10px; text-align: center; color: var(--suave); }
+  .abas { display: flex; gap: 6px; margin-bottom: 4px; }
+  .abas button { flex: 1; padding: 10px; font: inherit; border: 1px solid var(--borda); background: #fff; border-radius: 10px; cursor: pointer; }
+  .abas .sel { background: var(--cor); color: #fff; border-color: var(--cor); }
+  .plinha { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 8px 0; }
+  .plinha b { width: 64px; font-size: 14px; }
+  .pill { font-size: 13px; padding: 3px 8px; border-radius: 999px; background: #eee; }
+  .pill.ok { background: #dcefdc; color: #1f5e22; }
+  .pill.meio { background: #fff0d6; color: #7a4a00; }
+  .pill.nada { background: #f6dede; color: #8a1f1f; }
+  .ocorr { background: #fff4e5; border-radius: 8px; padding: 8px 10px; margin: 8px 0; font-size: 14px; }
+  footer { max-width: 720px; margin: 0 auto; padding: 0 16px 30px; text-align: center; color: var(--suave); font-size: 13px; }
+  footer .link { font-size: 13px; color: var(--suave); }
+  /* impressão */
+  #impressao { background: #fff; padding: 8px; border-radius: 8px; }
+  .pfolha { margin-bottom: 24px; }
+  .ptit { color: var(--cor); text-align: center; margin: 6px 0; font-size: 15px; }
+  .pcab, .ptab { width: 100%; border-collapse: collapse; font-size: 10.5px; margin: 6px 0; }
+  .pcab td { border: 1px solid #999; padding: 4px 6px; }
+  .ptab th, .ptab td { border: 1px solid #999; padding: 2px 4px; vertical-align: top; }
+  .ptab .c { min-width: 34px; }
+  .ptab th { background: var(--fundo); color: var(--cor); }
+  .ptab .c { text-align: center; width: 1%; white-space: nowrap; }
+  .psec td { background: var(--fundo); font-weight: 700; color: var(--cor); }
+  .pass td { font-size: 10px; }
+  .pocorr { font-size: 11px; border: 1px solid #999; padding: 6px; }
+  .pconf, .prodape { font-size: 10px; color: #555; }
+  @media print {
+    @page { size: A4; margin: 10mm; }
+    body { background: #fff; }
+    header, footer, .abas, .noprint, #instalar { display: none !important; }
+    main { max-width: none; padding: 0; }
+    #impressao { padding: 0; }
+    .pfolha { page-break-after: always; break-after: page; }
+    .pfolha.largo .ptab { font-size: 9px; }
+    * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  }
+</style>
+</head>
+<body>
+<header><h1>Checklist dos Aviários</h1><div id="status" class="status"></div></header>
+<main id="principal"></main>
+<footer><div id="instalar"></div><button id="sair" class="link">Trocar código</button></footer>
+<script src="config.js"></script>
+<script src="logic.js"></script>
+<script src="core.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
