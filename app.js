@@ -6,7 +6,7 @@
   var S = {
     cfg: null, boot: null, estado: {}, fila: {}, filaN: 0, recusados: [], ultimoContato: 0,
     dia: null, diaAuto: true, unidade: null, aba: 'painel', corrigir: false,
-    sincronizando: false, erro: '', fechados: {}, imp: { u: null, av: null, tipo: 'semana', data: null, lote: '', dados: null, carregando: false },
+    sincronizando: false, erro: '', fechados: {}, abertos: {}, completos: {}, imp: { u: null, av: null, tipo: 'semana', data: null, lote: '', dados: null, carregando: false },
     instalar: null, renderPendente: false
   };
 
@@ -429,7 +429,9 @@
   function cartao(id, titulo, sub, p, pode, corpo, u, ficha, ref, textoNum) {
     var conf = val(u.id, 'conferido', ficha + '@' + ref, 'ok'), conferido = conf && CL.marcado(conf.v);
     var completo = p && p.t && p.f === p.t;
-    var det = h('details', { class: 'card' + (completo ? ' feito' : ''), open: !S.fechados[id] },
+    if (completo && S.completos[id] === false) delete S.abertos[id];   // acabou de completar: recolhe
+    S.completos[id] = !!completo;
+    var det = h('details', { class: 'card' + (completo ? ' feito' : ''), open: !!S.abertos[id] },
       h('summary', null,
         h('span', { class: 'ico' }, ic(completo ? 'check' : ICONE_FICHA[ficha] || 'nota')),
         h('span', { class: 'tit' }, h('b', null, titulo), sub ? h('small', null, sub) : null),
@@ -441,7 +443,7 @@
       gestor() && (admin() || conferido) ? h('div', { class: 'conf' }, conferido
         ? [ic('feitoTudo'), 'Conferido por ' + primeiroNome(conf.por) + ' em ' + dataHora(conf.t), admin() ? h('button', { class: 'btn texto', onclick: function () { marcar(u.id, 'conferido', ficha + '@' + ref, 'ok', 0); } }, 'Desfazer') : null]
         : h('button', { class: 'btn contorno', onclick: function () { marcar(u.id, 'conferido', ficha + '@' + ref, 'ok', 1); } }, ic('feitoTudo'), 'Marcar como conferido')) : null);
-    det.addEventListener('toggle', function () { S.fechados[id] = !det.open; });
+    det.addEventListener('toggle', function () { if (det.open) S.abertos[id] = true; else delete S.abertos[id]; });
     return det;
   }
 
