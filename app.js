@@ -140,7 +140,7 @@
       S.erro = '';
       if (r && r.mais) setTimeout(function () { enviar(false); }, 200);
     } catch (e) {
-      S.erro = e.servidor ? e.message : 'Sem conexão com o servidor agora. As marcações continuam guardadas no celular.';
+      S.erro = e.servidor ? e.message : 'Sem conexão com o servidor agora. As marcações continuam guardadas no celular. (' + (e.message || e) + ')';
     }
     S.sincronizando = false;
     await carregar();
@@ -177,7 +177,8 @@
     main.textContent = '';
     document.body.classList.toggle('com-nav', !!gestor());
     if (!S.cfg || !S.cfg.c) main.appendChild(telaCodigo());
-    else if (!S.boot) main.appendChild(h('div', { class: 'vazio' }, S.erro ? S.erro : 'Carregando pela primeira vez… é preciso internet só agora.'));
+    else if (!S.boot) main.appendChild(h('div', { class: 'vazio' }, h('p', null, S.erro ? S.erro : 'Carregando pela primeira vez… é preciso internet só agora.'),
+      S.erro ? h('button', { class: 'btn tonal', onclick: function () { S.erro = ''; pintar(); enviar(true); } }, ic('sync'), 'Tentar de novo') : null));
     else if (gestor()) main.appendChild(S.aba === 'painel' ? telaPainel() : S.aba === 'dia' ? telaDia(true) : S.aba === 'lotes' ? telaLotes() : telaImprimir());
     else main.appendChild(telaDia(false));
     pintarStatus(); pintarFaixas(); pintarNav(); pintarFab();
