@@ -104,10 +104,18 @@
     var avs = aviariosDe(u);
     return ficha === 'alojamento' ? avs.filter(function (av) { return CL.fases(S.boot.lotes, av.id, D).alojado; }) : avs;
   }
-  function progressoDuplo(u, ficha, D) {
+  /* Conta por item: o item só conta como feito quando está marcado em todos os aviários/fornos */
+  function progressoItens(alvos, ficha) {
     var t = 0, f = 0;
-    avsAtivos(u, ficha, D).forEach(function (av) { var p = progresso(av.id, ficha, D); t += p.t; f += p.f; });
+    if (!alvos.length) return { t: 0, f: 0 };
+    itensDa(ficha).forEach(function (x) {
+      if (x.tipo !== 'check') return; t++;
+      if (alvos.every(function (a) { var v = val(a.id, ficha, a.ref, x.id); return v && CL.marcado(v.v); })) f++;
+    });
     return { t: t, f: f };
+  }
+  function progressoDuplo(u, ficha, D) {
+    return progressoItens(avsAtivos(u, ficha, D).map(function (av) { return { id: av.id, ref: D }; }), ficha);
   }
   function barra(p, extra) { return h('div', { class: 'barra' + (p.t && p.f === p.t ? ' ok' : '') + (extra ? ' ' + extra : '') }, h('i', { style: 'width:' + (p.t ? Math.round(100 * p.f / p.t) : 0) + '%' })); }
 
@@ -391,9 +399,7 @@
     });
     return out;
   }
-  function progressoAlvos(alvos, ficha) {
-    var t = 0, f = 0; alvos.forEach(function (a) { var p = progresso(a.id, ficha, a.ref); t += p.t; f += p.f; }); return { t: t, f: f };
-  }
+  function progressoAlvos(alvos, ficha) { return progressoItens(alvos, ficha); }
   function cartaoForno(u, ficha, D, titulo) {
     var itens = itensDa(ficha), alvos = fornosAtivos(u, ficha, D);
     if (!itens.length || !alvos.length) return null;
