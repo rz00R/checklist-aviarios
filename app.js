@@ -289,18 +289,15 @@
     if (alojados.length) wrap.appendChild(cartaoDuplo(u, 'alojamento', D, 'Durante o alojamento', alojados.map(function (av) {
       var fa = CL.fases(S.boot.lotes, av.id, D).alojado; return (av.nome ? av.nome + ' ' : '') + (CL.diffDays(D, fa.aloj) + 1) + 'º dia';
     }).join(' · ')));
+    wrap.appendChild(cartaoForno(u, 'forno_inicio', D, 'Forno · início do aquecimento'));
+    wrap.appendChild(cartaoForno(u, 'forno', D, 'Forno · controle diário'));
+    wrap.appendChild(cartaoForno(u, 'forno_fim', D, 'Forno · ao terminar o aquecimento'));
     var seg = CL.mondayOf(D), sf = CL.semanaDaFicha(u.semanalInicio || SEMANAL_PADRAO, D);
     wrap.appendChild(cartaoFicha(u, 'semanal', seg, 'Ficha semanal', (sf ? 'S' + sf.s + ' · ' : '') + CL.br(seg).slice(0, 5) + ' a ' + CL.br(CL.addDays(seg, 6)).slice(0, 5) + ' · fazer na quarta-feira'));
     var loteRacao = null;
     avs.forEach(function (av) {
       var fs = CL.fases(S.boot.lotes, av.id, D), p = av.nome ? av.nome + ' · ' : '';
       if (!loteRacao) loteRacao = (fs.alojado || fs.preparacao || {}).lote;
-      if (fs.forno) {
-        var L = fs.forno.lote;
-        wrap.appendChild(cartaoFicha(av, 'forno_inicio', L, p + 'Forno · início do aquecimento', 'Lote ' + L + ' · uma vez'));
-        wrap.appendChild(cartaoFicha(av, 'forno', D, p + 'Forno · controle diário', 'Dia ' + (CL.diffDays(D, fs.forno.aloj) + 2) + ' do aquecimento'));
-        wrap.appendChild(cartaoFicha(av, 'forno_fim', L, p + 'Forno · ao terminar', 'Lote ' + L + ' · uma vez'));
-      }
       if (fs.preparacao) wrap.appendChild(cartaoFicha(av, 'preparacao', fs.preparacao.lote, p + 'Preparação para o alojamento', 'Lote ' + fs.preparacao.lote + ' · uma vez'));
       if (fs.apanha) {
         wrap.appendChild(cartaoFicha(av, 'apanha', fs.apanha.lote, p + 'Apanha / abate', 'Lote ' + fs.apanha.lote + ' · uma vez'));
@@ -353,27 +350,65 @@
     var secoes = itens.reduce(function (a, x) { if (a.indexOf(x.secao) < 0) a.push(x.secao); return a; }, []);
     itens.forEach(function (x) {
       if (secoes.length > 1 && x.secao !== secao) { secao = x.secao; corpo.push(h('div', { class: 'secao' }, secao)); }
-      corpo.push(x.tipo === 'check' ? itemDuplo(avs, ficha, D, x, pode) : campoItem(u, ficha, D, x, pode));
+      corpo.push(x.tipo === 'check' ? itemDuplo(avs.map(function (av) { return { id: av.id, nome: av.nome, ref: D }; }), ficha, x) : campoItem(u, ficha, D, x, pode));
     });
     return cartao(ficha + '@' + D + '@' + u.id, titulo, sub, progressoDuplo(u, ficha, D), pode, corpo, u, ficha, D);
   }
 
-  function itemDuplo(avs, ficha, D, x, pode) {
-    var vs = avs.map(function (av) { return val(av.id, ficha, D, x.id); });
+  /* alvos: [{id, nome, ref}] — um por aviário ou por forno */
+  function itemDuplo(alvos, ficha, x) {
+    var vs = alvos.map(function (a) { return val(a.id, ficha, a.ref, x.id); });
     var ok = vs.map(function (v) { return !!(v && CL.marcado(v.v)); });
-    var todos = ok.every(Boolean), algum = ok.some(Boolean);
+    var pd = alvos.map(function (a) { return editavel(a.id, ficha, a.ref); });
+    var pode = pd.some(Boolean), todos = ok.every(Boolean), algum = ok.some(Boolean);
     var ultimo = vs.filter(function (v, i) { return v && (ok[i] || v.pend); }).sort(function (a, b) { return (b.pend ? 1 : 0) - (a.pend ? 1 : 0) || b.t - a.t; })[0];
-    function alterna(lista, v) { if (pode) marcarVarios(lista.map(function (av) { return { u: av.id, f: ficha, r: D, i: x.id, v: v }; })); }
-    var nomes = avs.length > 1 || avs[0].nome;
+    function alterna(lista, v) {
+      lista = lista.filter(function (a) { return pd[alvos.indexOf(a)]; });
+      if (lista.length) marcarVarios(lista.map(function (a) { return { u: a.id, f: ficha, r: a.ref, i: x.id, v: v }; }));
+    }
+    var nomes = alvos.length > 1 || alvos[0].nome;
     return h('div', { class: 'item dup' + (todos ? ' ok' : '') + (pode ? '' : ' bloq') },
-      h('button', { class: 'cb-btn', type: 'button', disabled: !pode, 'aria-label': (todos ? 'Desmarcar ' : 'Marcar ') + 'nos dois aviários', onclick: function () { alterna(avs, todos ? 0 : 1); } },
+      h('button', { class: 'cb-btn', type: 'button', disabled: !pode, 'aria-label': (todos ? 'Desmarcar ' : 'Marcar ') + 'todos', onclick: function () { alterna(alvos, todos ? 0 : 1); } },
         h('span', { class: 'cb' + (todos ? ' on' : algum ? ' meio' : '') }, ic(algum && !todos ? 'menos' : 'check'))),
       h('div', { class: 'txt' },
-        h('span', { class: 'rot', onclick: function () { alterna(avs, todos ? 0 : 1); } }, x.texto),
-        nomes ? h('div', { class: 'pavs' }, avs.map(function (av, i) {
-          return h('button', { class: 'pav' + (ok[i] ? ' on' : ''), type: 'button', disabled: !pode, 'aria-pressed': ok[i] ? 'true' : 'false', onclick: function () { alterna([av], ok[i] ? 0 : 1); } }, ok[i] ? ic('check') : null, av.nome || 'Feito');
+        h('span', { class: 'rot', onclick: function () { alterna(alvos, todos ? 0 : 1); } }, x.texto),
+        nomes ? h('div', { class: 'pavs' }, alvos.map(function (a, i) {
+          return h('button', { class: 'pav' + (ok[i] ? ' on' : ''), type: 'button', disabled: !pd[i], 'aria-pressed': ok[i] ? 'true' : 'false', onclick: function () { alterna([a], ok[i] ? 0 : 1); } }, ok[i] ? ic('check') : null, a.nome || 'Feito');
         })) : null,
         ultimo ? meta(ultimo) : null));
+  }
+
+  /* Fornos: 2 por aviário, só dos aviários em aquecimento no dia */
+  var FORNOS = ['F1', 'F2'];
+  function fornosAtivos(u, ficha, D) {
+    var out = [];
+    aviariosDe(u).forEach(function (av) {
+      var fs = CL.fases(S.boot.lotes, av.id, D); if (!fs.forno) return;
+      FORNOS.forEach(function (F) { out.push({ id: av.id + ':' + F, nome: (av.nome ? av.nome + '·' : '') + F, ref: ficha === 'forno' ? D : fs.forno.lote, av: av, fs: fs }); });
+    });
+    return out;
+  }
+  function progressoAlvos(alvos, ficha) {
+    var t = 0, f = 0; alvos.forEach(function (a) { var p = progresso(a.id, ficha, a.ref); t += p.t; f += p.f; }); return { t: t, f: f };
+  }
+  function cartaoForno(u, ficha, D, titulo) {
+    var itens = itensDa(ficha), alvos = fornosAtivos(u, ficha, D);
+    if (!itens.length || !alvos.length) return null;
+    var corpo = [], ultAviso = null, pode = alvos.some(function (a) { return editavel(a.id, ficha, a.ref); });
+    itens.forEach(function (x) {
+      if (x.tipo === 'aviso') {
+        if (ultAviso) { ultAviso.appendChild(h('span', { class: 'lin-aviso' }, x.texto)); return; }
+        var el = campoItem(u, ficha, D, x, false); ultAviso = el.querySelector('.txt-aviso'); corpo.push(el); return;
+      }
+      ultAviso = null;
+      if (x.tipo === 'check') corpo.push(itemDuplo(alvos, ficha, x));
+    });
+    var avs = [], sub;
+    alvos.forEach(function (a) { if (avs.indexOf(a.av) < 0) avs.push(a.av); });
+    if (ficha === 'forno') sub = avs.map(function (av) { var fs = CL.fases(S.boot.lotes, av.id, D); return (av.nome ? av.nome + ' ' : '') + 'dia ' + (CL.diffDays(D, fs.forno.aloj) + 2); }).join(' · ') + ' do aquecimento';
+    else sub = 'Uma vez por lote · ' + avs.map(function (av) { return (av.nome ? av.nome + ' ' : '') + 'lote ' + CL.fases(S.boot.lotes, av.id, D).forno.lote; }).join(' · ');
+    var refConf = ficha === 'forno' ? D : alvos[0].ref;
+    return cartao(ficha + '@' + D + '@' + u.id, titulo, sub, progressoAlvos(alvos, ficha), pode, corpo, u, ficha, refConf);
   }
 
   function cartaoFicha(u, ficha, ref, titulo, sub) {
@@ -504,9 +539,9 @@
       function bloco(d, rot) {
         var a = val(u.id, 'assinatura', d, 'ok'), linhas = [['Ficha diária', progressoDuplo(u, 'diaria', d)]];
         if (avsAtivos(u, 'alojamento', d).length) linhas.push(['Alojamento', progressoDuplo(u, 'alojamento', d)]);
+        var fo = fornosAtivos(u, 'forno', d); if (fo.length) linhas.push(['Fornos', progressoAlvos(fo, 'forno')]);
         avs.forEach(function (av) {
           var f2 = CL.fases(S.boot.lotes, av.id, d), n = av.nome ? av.nome + ' · ' : '';
-          if (f2.forno) linhas.push([n + 'Forno', progresso(av.id, 'forno', d)]);
         });
         return [h('div', { class: 'sub' }, rot),
           h('div', { class: 'linhas' }, linhas.map(function (l) { return h('div', { class: 'lin' }, h('span', null, l[0]), barra(l[1]), h('span', { class: 'n' }, l[1].f + '/' + l[1].t)); })),
@@ -721,15 +756,29 @@
         itensDa('semanal').filter(function (x) { return x.tipo === 'aviso'; }).map(function (x) { return h('div', { class: 'paviso' }, x.texto); }),
         assin(quem(['semanal']), conferente(ms.map(function (m) { return 'semanal@' + m; })))));
     } else if (I.tipo === 'forno') {
-      UK = I.av; AVN = I.av.split(':')[1] || '';
+      AVN = I.av.split(':')[1] || '';
+      var celF = function (f, ref, x) {
+        var feitos = FORNOS.filter(function (F) { var v = est[CL.chave(I.av + ':' + F, f, ref, x.id)]; return v && CL.marcado(v.v); });
+        return feitos.length === FORNOS.length ? '✓' : feitos.map(function (F) { return F.slice(1); }).join(' ');
+      };
+      var listaF = function (f, ref, titulo) {
+        var t = h('table', { class: 'ptab' }, h('tr', null, h('th', { class: 'c' }, '✓'), h('th', null, titulo), h('th', { class: 'c', style: 'width:62px' }, 'Quando'), h('th', { class: 'c', style: 'width:56px' }, 'Quem')));
+        itensDa(f).forEach(function (x) {
+          if (x.tipo !== 'check') return;
+          var ult = null; FORNOS.forEach(function (F) { var v = est[CL.chave(I.av + ':' + F, f, ref, x.id)]; if (v && CL.marcado(v.v) && (!ult || v.t > ult.t)) ult = v; });
+          t.appendChild(h('tr', null, h('td', { class: 'c' }, celF(f, ref, x)), h('td', null, x.texto), h('td', { class: 'c', style: 'font-size:7pt;font-weight:400;color:#000' }, ult ? dataHora(ult.t) : ''), h('td', { class: 'c', style: 'font-size:7pt;font-weight:400;color:#000' }, ult ? primeiroNome(ult.por) : '')));
+        });
+        return t;
+      };
       var L = I.dados.lote, dd = [], rr = [];
       for (var d = I.dados.q.de; d <= I.dados.q.ate; d = CL.addDays(d, 1)) { dd.push(d); rr.push(DIAS[CL.weekday(d)].toUpperCase()); }
       out.push(h('section', { class: 'pfolha largo' }, cab('FICHA DO FORNO — FASE DE AQUECIMENTO', 'Usar apenas enquanto o forno estiver em operação.', L.lote, CL.br(dd[0]) + ' até ' + CL.br(dd[dd.length - 1]), ['forno_inicio', 'forno', 'forno_fim']),
         itensDa('forno_inicio').filter(function (x) { return x.tipo === 'aviso'; }).map(function (x) { return h('div', { class: 'paviso' }, x.texto); }),
-        h('div', { class: 'ptit', style: 'font-size:9pt;text-align:left;margin-top:8px' }, 'INÍCIO DO AQUECIMENTO'), listaLote('forno_inicio', L.lote, 'Tarefa'),
+        h('div', { class: 'psubt' }, '✓ = feito nos dois fornos · 1 ou 2 = feito só no forno 1 ou 2'),
+        h('div', { class: 'ptit', style: 'font-size:9pt;text-align:left;margin-top:8px' }, 'INÍCIO DO AQUECIMENTO'), listaF('forno_inicio', L.lote, 'Tarefa'),
         h('div', { class: 'ptit', style: 'font-size:9pt;text-align:left' }, 'CONTROLE DIÁRIO DO AQUECIMENTO'),
-        tabelaDias('forno', dd, rr, [h('tr', { class: 'pass' }, h('td', null, 'Data'), dd.map(function (x) { return h('td', { class: 'c' }, CL.br(x).slice(0, 5)); }))]),
-        h('div', { class: 'ptit', style: 'font-size:9pt;text-align:left' }, 'AO TERMINAR O AQUECIMENTO'), listaLote('forno_fim', L.lote, 'Tarefa'),
+        tabelaDias('forno', dd, rr, [h('tr', { class: 'pass' }, h('td', null, 'Data'), dd.map(function (x) { return h('td', { class: 'c' }, CL.br(x).slice(0, 5)); }))], celF),
+        h('div', { class: 'ptit', style: 'font-size:9pt;text-align:left' }, 'AO TERMINAR O AQUECIMENTO'), listaF('forno_fim', L.lote, 'Tarefa'),
         assin(quem(['forno_inicio', 'forno', 'forno_fim']), conferente(['forno_inicio@' + L.lote, 'forno_fim@' + L.lote].concat(dd.map(function (x) { return 'forno@' + x; }))))));
     } else if (I.tipo === 'lote') {
       UK = I.av; AVN = I.av.split(':')[1] || '';

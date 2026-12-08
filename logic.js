@@ -32,6 +32,7 @@ var CL = (function () {
 
   /* Lotes de uma unidade, em ordem. Cada lote: {u, lote, prep, aloj, fimForno, apanha, fimVazio} */
   function lotesDa(lotes, u) {
+    u = String(u).split(':').slice(0, 2).join(':');   // 'NR:AV1:F1' usa os lotes de 'NR:AV1'
     return lotes.filter(function (r) { return r.u === u; }).sort(function (a, b) {
       return (a.aloj || a.prep || '9999').localeCompare(b.aloj || b.prep || '9999');
     });
