@@ -1,6 +1,6 @@
 /* Service worker: deixa o app abrir sem internet e envia as marcações quando a conexão voltar. */
 importScripts('logic.js', 'core.js');
-var CACHE = 'checklist-v12';
+var CACHE = 'checklist-v13';
 var ARQUIVOS = ['./', 'index.html', 'app.js', 'logic.js', 'core.js', 'config.js', 'manifest.webmanifest', 'icone-192.png', 'icone-512.png'];
 
 self.addEventListener('install', function (e) {

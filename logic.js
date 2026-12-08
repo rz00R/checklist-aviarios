@@ -76,7 +76,7 @@ var CL = (function () {
     if (ficha === 'assinatura' && String(ref).indexOf('#') > 0) ficha = 'racao';   // conclusão de uma entrega de ração
     var per = (FICHAS[ficha] || {}).per;
     if (per === 'dia') return { ini: dayStart(ref), fim: fimDoDiaMaisPrazo(ref) };
-    if (per === 'semana') return { ini: dayStart(ref), fim: fimDoDiaMaisPrazo(addDays(ref, 6)) };
+    if (per === 'semana') return { ini: dayStart(ref), fim: fimDoDiaMaisPrazo(addDays(ref, 2)) };   // feita na quarta + 48 h
     if (per === 'lote') return { ini: 0, fim: prazoLote(ctx.lotes, u, ficha, ref) };
     if (per === 'entrega') { var d = entregaDia(ref); return { ini: d ? dayStart(d) : 0, fim: d ? fimDoDiaMaisPrazo(d) : null }; }
     return { ini: 0, fim: null };

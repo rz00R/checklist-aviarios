@@ -293,7 +293,10 @@
     wrap.appendChild(cartaoForno(u, 'forno', D, 'Forno · controle diário'));
     wrap.appendChild(cartaoForno(u, 'forno_fim', D, 'Forno · ao terminar o aquecimento'));
     var seg = CL.mondayOf(D), sf = CL.semanaDaFicha(u.semanalInicio || SEMANAL_PADRAO, D);
-    wrap.appendChild(cartaoFicha(u, 'semanal', seg, 'Ficha semanal', (sf ? 'S' + sf.s + ' · ' : '') + CL.br(seg).slice(0, 5) + ' a ' + CL.br(CL.addDays(seg, 6)).slice(0, 5) + ' · fazer na quarta-feira'));
+    var qua = CL.addDays(seg, 2), ps = progresso(u.id, 'semanal', seg), sem = sf ? 'S' + sf.s + ' · ' : '';
+    if (D === qua) wrap.appendChild(cartaoFicha(u, 'semanal', seg, 'Ficha semanal', sem + 'hoje é quarta-feira'));
+    else if (D > qua && ps.f < ps.t && (gestor() || editavel(u.id, 'semanal', seg)))
+      wrap.appendChild(cartaoFicha(u, 'semanal', seg, 'Ficha semanal · atrasada', sem + 'era para quarta ' + CL.br(qua).slice(0, 5)));
     var loteRacao = null;
     avs.forEach(function (av) {
       var fs = CL.fases(S.boot.lotes, av.id, D), p = av.nome ? av.nome + ' · ' : '';
@@ -384,7 +387,7 @@
     var out = [];
     aviariosDe(u).forEach(function (av) {
       var fs = CL.fases(S.boot.lotes, av.id, D); if (!fs.forno) return;
-      FORNOS.forEach(function (F) { out.push({ id: av.id + ':' + F, nome: (av.nome ? av.nome + '·' : '') + F, ref: ficha === 'forno' ? D : fs.forno.lote, av: av, fs: fs }); });
+      FORNOS.forEach(function (F) { out.push({ id: av.id + ':' + F, nome: (av.nome ? av.nome.replace(/^AV(\d)$/, 'AV0$1') + ' - ' : '') + 'Forno 0' + F.slice(1), ref: ficha === 'forno' ? D : fs.forno.lote, av: av, fs: fs }); });
     });
     return out;
   }
