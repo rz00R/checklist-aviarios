@@ -40,6 +40,7 @@
   };
   /* Campos com lista de escolha (tipos de ração da Seara) */
   var OPCOES = { 'racao|rac02': ['Pré Inicial (RAPI)', 'Inicial (RAI)', 'Crescimento 1 (RAC 1)', 'Crescimento 2 (RAC 2)', 'Final 5 Dias (RAF)'] };
+  var OBRIGATORIOS_RACAO = ['racAV', 'rac02', 'rac03', 'rac04'];   // aviário, tipo de ração, NF e lacre
   var ICONE_FICHA = { diaria: 'dia', semanal: 'semana', alojamento: 'ave', forno_inicio: 'fogo', forno: 'fogo', forno_fim: 'fogo', preparacao: 'ferramenta', apanha: 'saida', vazio: 'agua', racao: 'caminhao' };
 
   /* ---------- utilidades ---------- */
@@ -442,7 +443,8 @@
     else if (x.tipo === 'aviario') input = h('select', { class: 'campo', disabled: !pode, onchange: function (e) { salvar(e.target.value); } },
       h('option', { value: '' }, 'Escolha'), (u.aviarios || []).map(function (a) { return h('option', { value: a, selected: a === atual }, a); }));
     else input = h('input', { type: 'text', class: 'campo', value: atual, disabled: !pode, onchange: function (e) { salvar(e.target.value.trim()); } });
-    return h('label', { class: 'campo-wrap' }, h('span', null, x.texto), input, v ? meta(v) : null);
+    var obrig = ficha === 'racao' && OBRIGATORIOS_RACAO.indexOf(x.id) >= 0;
+    return h('label', { class: 'campo-wrap' }, h('span', null, x.texto + (obrig ? ' *' : '')), input, v ? meta(v) : null);
   }
 
   function entregasDo(u, lote) {
@@ -468,6 +470,10 @@
       if (pode && podeCriar && S.versaoServidor >= 2) bloco.appendChild(h('div', { class: 'acoes' }, concluida
         ? h('button', { class: 'btn texto', onclick: function () { marcar(u.id, 'assinatura', ref, 'ok', 0); } }, 'Reabrir entrega')
         : h('button', { class: 'btn', onclick: function () {
+            var vazios = OBRIGATORIOS_RACAO.map(function (id) { return itens.filter(function (x) { return x.id === id; })[0]; }).filter(function (x) {
+              if (!x) return false; var v = val(u.id, 'racao', ref, x.id); return !v || !String(v.v || '').trim();
+            });
+            if (vazios.length) { dialogo('Falta preencher', 'Para concluir a entrega, preencha: ' + vazios.map(function (x) { return x.texto; }).join(', ') + '.'); return; }
             var falta = p.t - p.f;
             dialogo('Concluir a entrega ' + (n + 1) + '?', falta ? 'Ainda faltam ' + falta + ' item(ns) marcados. Concluir mesmo assim?' : 'A entrega fica registrada como concluída.', null, 'Concluir', function () {
               S.fechados['ent' + ref] = true; marcar(u.id, 'assinatura', ref, 'ok', 1);
