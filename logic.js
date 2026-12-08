@@ -72,6 +72,7 @@ var CL = (function () {
 
   /* Início e prazo final de um registro: {ini, fim} em ms (fim null = sem prazo) */
   function janela(ctx, u, ficha, ref) {
+    if (ficha === 'assinatura' && String(ref).indexOf('#') > 0) ficha = 'racao';   // conclusão de uma entrega de ração
     var per = (FICHAS[ficha] || {}).per;
     if (per === 'dia') return { ini: dayStart(ref), fim: fimDoDiaMaisPrazo(ref) };
     if (per === 'semana') return { ini: dayStart(ref), fim: fimDoDiaMaisPrazo(addDays(ref, 6)) };

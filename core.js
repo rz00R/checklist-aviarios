@@ -62,6 +62,7 @@ var Core = (function () {
       if (ids.length) await tirar(ids);
       await put('recusados', rec.slice(-30));
       await put('ultimoContato', Date.now());
+      await put('versaoServidor', j.versao || 1);
       return { ok: true, enviados: ids.length, mais: f.length === 300 };
     })();
     return emAndamento.finally(function () { emAndamento = null; });

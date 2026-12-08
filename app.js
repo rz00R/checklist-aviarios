@@ -117,6 +117,7 @@
     S.estado = (await Core.get('estado')) || {};
     S.recusados = (await Core.get('recusados')) || [];
     S.ultimoContato = (await Core.get('ultimoContato')) || 0;
+    S.versaoServidor = (await Core.get('versaoServidor')) || 1;
     var f = await Core.fila(), m = {};
     f.sort(function (a, b) { return a.t - b.t; }).forEach(function (op) { m[CL.chave(op.u, op.f, op.r, op.i)] = op; });
     S.fila = m; S.filaN = f.length;
@@ -451,19 +452,32 @@
   }
 
   function cartaoRacao(u, lote, D) {
-    var refs = entregasDo(u.id, lote), corpo = [], itens = itensDa('racao');
+    var refs = entregasDo(u.id, lote), corpo = [], itens = itensDa('racao'), aberta = false;
     var campoData = (itens.filter(function (x) { return x.tipo === 'data'; })[0] || {}).id;
+    var podeCriar = !gestor() || (admin() && S.corrigir);
     if (!refs.length) corpo.push(h('p', { class: 'dica' }, 'Nenhuma entrega registrada neste lote. Preencha na hora da descarga.'));
     refs.forEach(function (ref, n) {
       var pode = editavel(u.id, 'racao', ref), dt = val(u.id, 'racao', ref, campoData), p = progresso(u.id, 'racao', ref);
-      var bloco = h('details', { class: 'entrega', open: pode && n === refs.length - 1 },
-        h('summary', null, h('span', null, 'Entrega ' + (n + 1) + (dt && dt.v ? ' · ' + CL.br(dt.v).slice(0, 5) : '')), h('span', { class: 'apoio' }, pode ? p.f + '/' + p.t : 'fechada')));
+      var fim = val(u.id, 'assinatura', ref, 'ok'), concluida = fim && CL.marcado(fim.v);
+      if (!concluida && pode && S.versaoServidor >= 2) aberta = true;
+      var bloco = h('details', { class: 'entrega', open: !concluida && pode && !S.fechados['ent' + ref] },
+        h('summary', null, h('span', null, 'Entrega ' + (n + 1) + (dt && dt.v ? ' · ' + CL.br(dt.v).slice(0, 5) : '')),
+          h('span', { class: 'apoio' }, concluida ? '✓ concluída' : pode ? p.f + '/' + p.t : 'fechada')));
+      bloco.addEventListener('toggle', function () { S.fechados['ent' + ref] = !bloco.open; });
       itens.forEach(function (x) { bloco.appendChild(campoItem(u, 'racao', ref, x, pode)); });
+      if (pode && podeCriar && S.versaoServidor >= 2) bloco.appendChild(h('div', { class: 'acoes' }, concluida
+        ? h('button', { class: 'btn texto', onclick: function () { marcar(u.id, 'assinatura', ref, 'ok', 0); } }, 'Reabrir entrega')
+        : h('button', { class: 'btn', onclick: function () {
+            var falta = p.t - p.f;
+            dialogo('Concluir a entrega ' + (n + 1) + '?', falta ? 'Ainda faltam ' + falta + ' item(ns) marcados. Concluir mesmo assim?' : 'A entrega fica registrada como concluída.', null, 'Concluir', function () {
+              S.fechados['ent' + ref] = true; marcar(u.id, 'assinatura', ref, 'ok', 1);
+            });
+          } }, ic('check'), 'Concluir entrega de ração')));
       corpo.push(bloco);
     });
-    if (!gestor() || (admin() && S.corrigir)) corpo.push(h('div', { class: 'acoes' }, h('button', {
+    if (podeCriar && !aberta) corpo.push(h('div', { class: 'acoes' }, h('button', {
       class: 'btn tonal', onclick: function () { if (campoData) marcar(u.id, 'racao', lote + '#' + Date.now().toString(36), campoData, D); }
-    }, ic('mais'), 'Nova entrega de ração')));
+    }, ic('mais'), 'Registrar entrega de ração')));
     return cartao('racao@' + lote + '@' + u.id, 'Recebimento de ração', 'Lote ' + lote, null, true, corpo, u, 'racao', lote, refs.length ? refs.length + (refs.length > 1 ? ' entregas' : ' entrega') : '');
   }
 
