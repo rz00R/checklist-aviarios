@@ -62,14 +62,15 @@
     });
     return el;
   }
-  /* Galinha branca de perfil (ícone colorido: corpo branco, crista vermelha, bico e pés amarelos) */
-  var GALINHA = '<path d="M11.2 17.2v3M10 20.4h2.4M14.4 17.2v3M13.2 20.4h2.4" fill="none" stroke="#E8A317" stroke-width="1.3" stroke-linecap="round"/>' +
-    '<path d="M6.5 4.9c-.3-1.1.6-1.8 1.1-1 .3-.9 1.4-.9 1.4.1.7-.4 1.4.3.8 1.1z" fill="#D7261E"/>' +
-    '<path d="M5.5 8.3c-.5 1-.1 1.9.7 1.6.3-.5.2-1.1 0-1.5z" fill="#D7261E"/>' +
-    '<path d="M5.4 6.7 3.4 7.5l2 .6z" fill="#F2B21B"/>' +
-    '<path d="M5.3 7.6c-.1-1.7 1-3 2.5-3s2.6 1.2 2.6 2.6c0 1 .5 2 1.8 2.2 2.3.3 4.6-.4 6.4-2l2-2c.4 2.6 0 5.2-1 7-1 3.2-4 5-7.2 5-3.6 0-5.8-2.4-6-5.4-.1-1.4.2-2.4-.2-3.2z" fill="#fff" stroke="currentColor" stroke-width="1.1" stroke-linejoin="round"/>' +
-    '<path d="M11.6 11.6c2-.9 5-.7 6 .9-1.2 2-4.2 2.4-6 .9z" fill="#fff" stroke="currentColor" stroke-width="1" stroke-linejoin="round"/>' +
-    '<circle cx="7.5" cy="6.6" r=".7" fill="currentColor"/>';
+  /* Galinha branca de perfil, bico para a direita, estilo chapado (tudo branco; olho e asa só para dar forma) */
+  var GALINHA = '<g fill="#fff">' +
+    '<path d="M3.4 4.8C5 5.6 6.4 7.6 8.6 8.6c2.2 1 4.4.6 5.8-.4-.2-.8-.1-2 .5-2.9.8-1.2 2.7-1.5 3.9-.5 1 .8 1.2 2.2.8 3.4-.3 1-.7 2-.7 3.2 0 3.8-2.9 6.6-6.7 6.6-4.4 0-7.6-2.8-8.4-6.6-.4-2-.8-4.4-.4-6.6z"/>' +
+    '<path d="M15.3 4.9c-.4-1 .3-1.8.9-1.3.1-1 1.2-1.2 1.4-.3.6-.5 1.5.1 1 1-.1.4-3.1.9-3.3.6z"/>' +
+    '<path d="M19.6 6.4l1.8.7-1.8.7z"/>' +
+    '<path d="M19.3 8.2c.6.7.5 1.9-.3 2.1-.5-.5-.4-1.4.3-2.1z"/></g>' +
+    '<path d="M11 17.8v2.6h1.9M14 17.6v2.8h1.9" fill="none" stroke="#fff" stroke-width="1.1" stroke-linecap="round" stroke-linejoin="round"/>' +
+    '<path d="M7.8 11.2c2.2-.6 4.8-.4 6.2.2M8 12.2c.6 1.6 2.6 2.6 5 2.2M9.4 12.4c1.2.8 2.8 1 4.2.6" fill="none" stroke="#BFC5D2" stroke-width=".85" stroke-linecap="round"/>' +
+    '<circle cx="17.6" cy="6.4" r=".65" fill="#1B1B1F"/>';
   function ic(nome, cls) {
     var ns = 'http://www.w3.org/2000/svg', s = document.createElementNS(ns, 'svg'), p = document.createElementNS(ns, 'path');
     s.setAttribute('viewBox', '0 0 24 24'); s.setAttribute('class', 'ic' + (cls ? ' ' + cls : '')); s.setAttribute('aria-hidden', 'true');

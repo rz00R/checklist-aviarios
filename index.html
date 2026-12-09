@@ -137,7 +137,8 @@ details.card > summary::-webkit-details-marker { display: none; }
 .card .seta { color: var(--on-surface-v); transition: transform .2s; }
 details[open] > summary .seta { transform: rotate(180deg); }
 .card .seta { width: 20px; height: 20px; }
-.card .ico .ic.cor { width: 30px; height: 30px; }
+.card .ico .ic.cor { width: 30px; height: 30px; filter: drop-shadow(0 0 .6px rgba(0, 27, 62, .55)) drop-shadow(0 1px 1px rgba(0, 27, 62, .18)); }
+:root[data-tema="escuro"] .card .ico .ic.cor { filter: none; }
 .card.ficha-racao:not(.feito) .ico { background: var(--warn-c); color: var(--on-warn-c); }
 /* Anel de progresso (centro transparente) */
 .anel { --sz: 44px; --bw: 5px; --rc: var(--primary); --rt: var(--surface-highest); position: relative; width: var(--sz); height: var(--sz); display: grid; place-items: center; flex: none; }
