@@ -1,7 +1,7 @@
 /* Checklist dos Aviários — app do celular (Material Design 3) */
 (function () {
   'use strict';
-  var VERSAO = 'v42';   // igual a window.VERSAO_PAGINA (index.html) e ao CACHE do sw.js
+  var VERSAO = 'v43';   // igual a window.VERSAO_PAGINA (index.html) e ao CACHE do sw.js
   var DIAS = ['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom'];
   var SEMANAL_PADRAO = '2026-12-16';
   var S = {
@@ -41,6 +41,7 @@
     baixar: 'M19 9h-4V3H9v6H5l7 7 7-7zM5 18v2h14v-2H5z',
     nota: 'M14 2H6c-1.1 0-2 .9-2 2v16c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V8zm2 16H8v-2h8zm0-4H8v-2h8zm-3-5V3.5L18.5 9z',
     menos: 'M19 13H5v-2h14z',
+    proibido: 'M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm5 11H7v-2h10v2z',
     fechar: 'M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z'
   };
   /* Campos com lista de escolha (tipos de ração da Seara) */
@@ -312,7 +313,7 @@
     var D = S.dia || hoje(), us = S.boot.unidades, avs = aviariosDe(u);
     /* monta todos os cartões de ficha do dia */
     var cards = [], add = function (x) { if (x) cards.push(x); };
-    add(cartaoDuplo(u, 'diaria', D, 'Ficha diária', 'Toque no texto para marcar os dois aviários'));
+    add(cartaoDuplo(u, 'diaria', D, 'Ficha diária', 'Toque 1 vez: feito ✓ · 2 vezes: não se aplica hoje'));
     var alojados = avsAtivos(u, 'alojamento', D);
     if (alojados.length) add(cartaoDuplo(u, 'alojamento', D, 'Durante o alojamento', alojados.map(function (av) {
       var fa = CL.fases(S.boot.lotes, av.id, D).alojado; return (av.nome ? av.nome + ' ' : '') + (CL.diffDays(D, fa.aloj) + 1) + 'º dia';
@@ -632,8 +633,11 @@
   function itemDuplo(alvos, ficha, x) {
     var vs = alvos.map(function (a) { return val(a.id, ficha, a.ref, x.id); });
     var ok = vs.map(function (v) { return !!(v && CL.marcado(v.v)); });
+    var na = vs.map(function (v) { return !!(v && CL.naoSeAplica(v.v)); });
     var pd = alvos.map(function (a) { return editavel(a.id, ficha, a.ref); });
-    var pode = pd.some(Boolean), todos = ok.every(Boolean), algum = ok.some(Boolean);
+    var pode = pd.some(Boolean), todos = ok.every(Boolean), algum = ok.some(Boolean), todosNa = na.every(Boolean);
+    /* toque: vazio → feito (✓) → não se aplica hoje (⛔) → vazio */
+    var proximo = todosNa ? 0 : todos ? 2 : 1;
     var ultimo = vs.filter(function (v, i) { return v && (ok[i] || v.pend); }).sort(function (a, b) { return (b.pend ? 1 : 0) - (a.pend ? 1 : 0) || b.t - a.t; })[0];
     function alterna(lista, v) {
       lista = lista.filter(function (a) { return pd[alvos.indexOf(a)]; });
@@ -641,12 +645,13 @@
     }
     var nomes = alvos.length > 1 || alvos[0].nome;
     return h('div', { class: 'item dup' + (todos ? ' ok' : '') + (pode ? '' : ' bloq') },
-      h('button', { class: 'cb-btn', type: 'button', disabled: !pode, 'aria-label': (todos ? 'Desmarcar ' : 'Marcar ') + 'todos', onclick: function () { alterna(alvos, todos ? 0 : 1); } },
-        h('span', { class: 'cb' + (todos ? ' on' : algum ? ' meio' : '') }, ic(algum && !todos ? 'menos' : 'check'))),
+      h('button', { class: 'cb-btn', type: 'button', disabled: !pode, 'aria-label': ['Desmarcar', 'Marcar', 'Não se aplica hoje'][proximo] + ' (todos)', onclick: function () { alterna(alvos, proximo); } },
+        h('span', { class: 'cb' + (todosNa ? ' na' : todos ? ' on' : algum ? ' meio' : '') }, ic(todosNa ? 'proibido' : algum && !todos ? 'menos' : 'check'))),
       h('div', { class: 'txt' },
-        h('span', { class: 'rot', onclick: function () { alterna(alvos, todos ? 0 : 1); } }, x.texto),
+        h('span', { class: 'rot', onclick: function () { alterna(alvos, proximo); } }, x.texto),
         nomes ? h('div', { class: 'pavs' }, alvos.map(function (a, i) {
-          return h('button', { class: 'pav' + (ok[i] ? ' on' : ''), type: 'button', disabled: !pd[i], 'aria-pressed': ok[i] ? 'true' : 'false', onclick: function () { alterna([a], ok[i] ? 0 : 1); } }, ok[i] ? ic('check') : null, a.nome || 'Feito');
+          return h('button', { class: 'pav' + (ok[i] ? ' on' : '') + (na[i] ? ' na' : ''), type: 'button', disabled: !pd[i], 'aria-pressed': ok[i] ? 'true' : 'false', title: na[i] ? 'Não se aplica hoje' : '',
+            onclick: function () { alterna([a], na[i] ? 0 : ok[i] ? 2 : 1); } }, ok[i] ? ic(na[i] ? 'proibido' : 'check') : null, a.nome || 'Feito');
         })) : null,
         ultimo ? meta(ultimo) : null));
   }
@@ -727,9 +732,10 @@
 
   function meta(v) {
     if (!v) return null;
-    if (v.pend) return h('span', { class: 'meta pend' }, ic('sync'), 'Aguardando envio');
+    if (v.pend) return h('span', { class: 'meta pend' }, ic('sync'), 'Aguardando envio' + (CL.naoSeAplica(v.v) ? ' · não se aplica hoje' : ''));
     var p = [dataHora(v.t)];
     if (v.por && gestor()) p.push(primeiroNome(v.por));
+    if (CL.naoSeAplica(v.v)) p.push('não se aplica hoje');
     if (v.s === 'atrasado') p.push('enviada depois');
     if (v.s === 'correcao') p.push('correção');
     return h('span', { class: 'meta' }, ic('relogio'), p.join(' · '));
@@ -740,10 +746,10 @@
     var salvar = function (novo, adiar) { if (String(novo) !== String(atual)) { atual = novo; marcar(u.id, ficha, ref, x.id, novo, adiar); } };
     if (x.tipo === 'aviso') return h('div', { class: 'aviso' }, ic('alerta'), h('div', { class: 'txt-aviso' }, h('span', { class: 'lin-aviso' }, x.texto)));
     if (x.tipo === 'check') {
-      var ok = CL.marcado(atual);
+      var ok = CL.marcado(atual), naoAplica = CL.naoSeAplica(atual);
       return h('label', { class: 'item' + (ok ? ' ok' : '') + (pode ? '' : ' bloq') },
-        h('input', { type: 'checkbox', checked: ok, disabled: !pode, onchange: function (e) { marcar(u.id, ficha, ref, x.id, e.target.checked ? 1 : 0); } }),
-        h('span', { class: 'cb' }, ic('check')),
+        h('input', { type: 'checkbox', checked: ok, disabled: !pode, onchange: function () { marcar(u.id, ficha, ref, x.id, naoAplica ? 0 : ok ? 2 : 1); } }),
+        h('span', { class: 'cb' + (naoAplica ? ' na' : '') }, ic(naoAplica ? 'proibido' : 'check')),
         h('span', { class: 'txt' }, x.texto, ok || (v && v.pend) ? meta(v) : null));
     }
     var input;
@@ -962,7 +968,7 @@
     var I = S.imp, est = I.dados.est, u = I.u, un = S.boot.unidades.filter(function (x) { return x.id === u; })[0];
     var UK = u, AVN = '';
     var vv = function (f, r, i) { return est[CL.chave(UK, f, r, i)] || null; };
-    var marca = function (f, r, i) { var v = vv(f, r, i); return v && CL.marcado(v.v) ? '✓' : ''; };
+    var marca = function (f, r, i) { var v = vv(f, r, i); return v && CL.marcado(v.v) ? (CL.naoSeAplica(v.v) ? 'N/A' : '✓') : ''; };
     var out = [];
     function quem(fichas) {
       var n = {};
@@ -1003,7 +1009,7 @@
         if (x.tipo === 'aviso') return t.appendChild(h('tr', null, h('td', { colspan: 4, class: 'paviso' }, x.texto)));
         if (x.tipo !== 'check') return;
         var ok = v && CL.marcado(v.v);
-        t.appendChild(h('tr', null, h('td', { class: 'c' }, ok ? '✓' : ''), h('td', null, x.texto), h('td', { class: 'c', style: 'font-size:7pt;font-weight:400;color:#000' }, ok ? dataHora(v.t) : ''), h('td', { class: 'c', style: 'font-size:7pt;font-weight:400;color:#000' }, ok ? primeiroNome(v.por) : '')));
+        t.appendChild(h('tr', null, h('td', { class: 'c' }, ok ? (CL.naoSeAplica(v.v) ? 'N/A' : '✓') : ''), h('td', null, x.texto), h('td', { class: 'c', style: 'font-size:7pt;font-weight:400;color:#000' }, ok ? dataHora(v.t) : ''), h('td', { class: 'c', style: 'font-size:7pt;font-weight:400;color:#000' }, ok ? primeiroNome(v.por) : '')));
       });
       return t;
     }
@@ -1023,10 +1029,11 @@
     function porAviario(f, d, x) {
       var avs = avsAtivos(un, f, d); if (!avs.length) return '—';
       var feitos = avs.filter(function (av) { var v = est[CL.chave(av.id, f, d, x.id)]; return v && CL.marcado(v.v); });
+      if (avs.every(function (av) { var v = est[CL.chave(av.id, f, d, x.id)]; return v && CL.naoSeAplica(v.v); })) return 'N/A';
       if (feitos.length === avs.length) return '✓';
       return feitos.map(function (av) { return (av.nome || '').replace(/\D/g, ''); }).join(' ');
     }
-    var legenda = '✓ = feito nos dois aviários · 1 ou 2 = feito só no aviário 1 ou 2';
+    var legenda = '✓ = feito nos dois aviários · 1 ou 2 = feito só no aviário 1 ou 2 · N/A = não se aplica no dia';
     if (I.tipo === 'semana') {
       var seg = I.dados.q.de, ds = [], rot = [];
       for (var k = 0; k < 7; k++) { ds.push(CL.addDays(seg, k)); rot.push(DIAS[k]); }
@@ -1052,6 +1059,7 @@
       AVN = I.av.split(':')[1] || '';
       var celF = function (f, ref, x) {
         var feitos = FORNOS.filter(function (F) { var v = est[CL.chave(I.av + ':' + F, f, ref, x.id)]; return v && CL.marcado(v.v); });
+        if (FORNOS.every(function (F) { var v = est[CL.chave(I.av + ':' + F, f, ref, x.id)]; return v && CL.naoSeAplica(v.v); })) return 'N/A';
         return feitos.length === FORNOS.length ? '✓' : feitos.map(function (F) { return F.slice(1); }).join(' ');
       };
       var listaF = function (f, ref, titulo) {
@@ -1093,7 +1101,7 @@
           if (x.tipo === 'aviso') return t.appendChild(h('tr', null, h('td', { colspan: 9, class: 'paviso' }, x.texto)));
           t.appendChild(h('tr', null, h('td', null, x.texto), cols.map(function (r) {
             var v = r && vv('racao', r, x.id); if (!v) return h('td', { class: 'c' }, '');
-            return h('td', { class: 'c', style: x.tipo === 'check' ? null : 'font-size:7pt;font-weight:400;color:#000' }, x.tipo === 'check' ? (CL.marcado(v.v) ? '✓' : '') : x.tipo === 'data' ? CL.br(v.v).slice(0, 5) : v.v);
+            return h('td', { class: 'c', style: x.tipo === 'check' ? null : 'font-size:7pt;font-weight:400;color:#000' }, x.tipo === 'check' ? (CL.marcado(v.v) ? (CL.naoSeAplica(v.v) ? 'N/A' : '✓') : '') : x.tipo === 'data' ? CL.br(v.v).slice(0, 5) : v.v);
           })));
         });
         out.push(h('section', { class: 'pfolha' }, cab('FICHA DE RECEBIMENTO DE RAÇÃO', 'Uma coluna por entrega. Preencher no momento da descarga.', I.lote, '', ['racao']), t,

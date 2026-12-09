@@ -105,7 +105,9 @@ var CL = (function () {
     if (!a || reg.t > a.t || (reg.t === a.t && (reg.rc || 0) >= (a.rc || 0))) estado[k] = reg;
   }
 
-  function marcado(v) { return v === 1 || v === '1' || v === true; }
+  /* '1' = feito; '2' = não se aplica no dia (conta como feito); '0' ou vazio = não feito */
+  function marcado(v) { return v === 1 || v === '1' || v === true || v === 2 || v === '2'; }
+  function naoSeAplica(v) { return v === 2 || v === '2'; }
 
   /* Semana da ficha semanal (S1..S9) a partir da data de início da folha */
   function semanaDaFicha(inicio, D) {
@@ -120,7 +122,7 @@ var CL = (function () {
     DAY: DAY, PRAZO_H: PRAZO_H, FICHAS: FICHAS,
     dayStart: dayStart, dateStr: dateStr, addDays: addDays, diffDays: diffDays, weekday: weekday, mondayOf: mondayOf,
     br: br, lotesDa: lotesDa, fases: fases, prazoLote: prazoLote, janela: janela, validar: validar,
-    chave: chave, juntar: juntar, marcado: marcado, entregaDia: entregaDia, semanaDaFicha: semanaDaFicha, fimForno: fimForno
+    chave: chave, juntar: juntar, marcado: marcado, naoSeAplica: naoSeAplica, entregaDia: entregaDia, semanaDaFicha: semanaDaFicha, fimForno: fimForno
   };
 })();
 if (typeof module !== 'undefined') module.exports = CL;
