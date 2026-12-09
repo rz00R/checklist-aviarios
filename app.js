@@ -17,6 +17,9 @@
     nuvemOff: 'M19.35 10.04C18.67 6.59 15.64 4 12 4c-1.48 0-2.85.43-4.01 1.17l1.46 1.46C10.21 6.23 11.08 6 12 6c3.04 0 5.5 2.46 5.5 5.5v.5H19c1.66 0 3 1.34 3 3 0 1.13-.64 2.11-1.56 2.62l1.45 1.45C23.16 18.16 24 16.68 24 15c0-2.64-2.05-4.78-4.65-4.96zM3 5.27l2.75 2.74C2.56 8.15 0 10.77 0 14c0 3.31 2.69 6 6 6h11.73l2 2L21 20.73 4.27 4 3 5.27zM7.73 10l8 8H6c-2.21 0-4-1.79-4-4s1.79-4 4-4h1.73z',
     sync: 'M12 4V1L8 5l4 4V6c3.31 0 6 2.69 6 6 0 1.01-.25 1.97-.7 2.8l1.46 1.46C19.54 15.03 20 13.57 20 12c0-4.42-3.58-8-8-8zm0 14c-3.31 0-6-2.69-6-6 0-1.01.25-1.97.7-2.8L5.24 7.74C4.46 8.97 4 10.43 4 12c0 4.42 3.58 8 8 8v3l4-4-4-4v3z',
     seta: 'M16.59 8.59 12 13.17 7.41 8.59 6 10l6 6 6-6z',
+    seta2: 'M8.59 16.59 13.17 12 8.59 7.41 10 6l6 6-6 6z',
+    voltar: 'M20 11H7.83l5.59-5.59L12 4l-8 8 8 8 1.41-1.41L7.83 13H20v-2z',
+    lista: 'M3 13h2v-2H3v2zm0 4h2v-2H3v2zm0-8h2V7H3v2zm4 4h14v-2H7v2zm0 4h14v-2H7v2zM7 7v2h14V7H7z',
     painel: 'M3 13h8V3H3zm0 8h8v-6H3zm10 0h8V11h-8zm0-18v6h8V3z',
     dia: 'M19 4h-1V2h-2v2H8V2H6v2H5c-1.11 0-2 .9-2 2v14a2 2 0 0 0 2 2h14c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2zm0 16H5V10h14zM7 12h5v5H7z',
     semana: 'M9 11H7v2h2zm4 0h-2v2h2zm4 0h-2v2h2zm2-7h-1V2h-2v2H8V2H6v2H5c-1.11 0-2 .9-2 2v14a2 2 0 0 0 2 2h14c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2zm0 16H5V9h14z',
@@ -256,6 +259,7 @@
 
   function pintarFab() {
     var el = document.getElementById('fab'); el.textContent = '';
+    return;   // concluir o dia agora fica na faixa azul da tela inicial
     if (!S.boot || gestor() || S.aba !== 'dia') return;
     var u = unidadeAtual(); if (!u) return;
     var D = S.dia || hoje(), v = val(u.id, 'assinatura', D, 'ok'), feito = v && CL.marcado(v.v), pode = editavel(u.id, 'assinatura', D);
@@ -294,60 +298,114 @@
   /* ---------- dia ---------- */
   function telaDia(modoAdmin) {
     var u = unidadeAtual(); if (!u) return h('div', { class: 'vazio' }, 'Nenhum núcleo liberado para este código.');
-    var D = S.dia || hoje();
-    var wrap = h('div', { class: 'tela-dia' }), _ap = wrap.appendChild.bind(wrap);
-    wrap.appendChild = function (x) { return x ? _ap(x) : null; };
-    var us = S.boot.unidades;
-    var anel = h('div', { class: 'anel g' }, h('b', null, '')), txtHeroi = h('p', null, '');
-    var mes = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'][+D.slice(5, 7) - 1];
-    var semana = ['Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado', 'Domingo'][CL.weekday(D)];
-    wrap.appendChild(h('section', { class: 'heroi-bloco' }, anel, h('div', null, h('h2', null, (D === hoje() ? 'Hoje, ' + semana.toLowerCase() : semana) + ',', h('br'), D.slice(8) + ' de ' + mes), txtHeroi)));
-    wrap.appendChild(seletorDias(D, u));
-    if (modoAdmin || us.length > 1) wrap.appendChild(h('div', { class: 'topo' },
-      us.length > 1 ? h('select', { class: 'campo', 'aria-label': 'Núcleo', onchange: function (e) { S.unidade = e.target.value; pintar(); } },
-        us.map(function (x) { return h('option', { value: x.id, selected: x.id === u.id }, x.nome); })) : h('h2', { class: 'titulo-l' }, u.nome),
-      modoAdmin && admin() ? h('label', { class: 'troca' }, h('input', { type: 'checkbox', checked: S.corrigir, onchange: function (e) { S.corrigir = e.target.checked; pintar(); } }), h('span', { class: 'switch' }), 'Corrigir') : null));
-    var avs = aviariosDe(u);
-    wrap.appendChild(h('div', { class: 'resumo' }, avs.map(function (av) { return blocoAviario(av, D); })));
-    wrap.appendChild(h('h3', { class: 'tit-fichas' }, D === hoje() ? 'Fichas de hoje' : 'Fichas de ' + CL.br(D).slice(0, 5)));
-
-    wrap.appendChild(cartaoDuplo(u, 'diaria', D, 'Ficha diária', 'Toque no texto para marcar os dois aviários'));
+    var D = S.dia || hoje(), us = S.boot.unidades, avs = aviariosDe(u);
+    /* monta todos os cartões de ficha do dia */
+    var cards = [], add = function (x) { if (x) cards.push(x); };
+    add(cartaoDuplo(u, 'diaria', D, 'Ficha diária', 'Toque no texto para marcar os dois aviários'));
     var alojados = avsAtivos(u, 'alojamento', D);
-    if (alojados.length) wrap.appendChild(cartaoDuplo(u, 'alojamento', D, 'Durante o alojamento', alojados.map(function (av) {
+    if (alojados.length) add(cartaoDuplo(u, 'alojamento', D, 'Durante o alojamento', alojados.map(function (av) {
       var fa = CL.fases(S.boot.lotes, av.id, D).alojado; return (av.nome ? av.nome + ' ' : '') + (CL.diffDays(D, fa.aloj) + 1) + 'º dia';
     }).join(' · ')));
-    wrap.appendChild(cartaoForno(u, 'forno_inicio', D, 'Forno · início do aquecimento'));
-    wrap.appendChild(cartaoForno(u, 'forno', D, 'Forno · controle diário'));
-    wrap.appendChild(cartaoForno(u, 'forno_fim', D, 'Forno · ao terminar o aquecimento'));
+    add(cartaoForno(u, 'forno_inicio', D, 'Forno · início do aquecimento'));
+    add(cartaoForno(u, 'forno', D, 'Forno · controle diário'));
+    add(cartaoForno(u, 'forno_fim', D, 'Forno · ao terminar o aquecimento'));
     var seg = CL.mondayOf(D), sf = CL.semanaDaFicha(u.semanalInicio || SEMANAL_PADRAO, D);
     var qua = CL.addDays(seg, 2), ps = progresso(u.id, 'semanal', seg), sem = sf ? 'S' + sf.s + ' · ' : '';
-    if (D === qua) wrap.appendChild(cartaoFicha(u, 'semanal', seg, 'Ficha semanal', sem + 'hoje é quarta-feira'));
+    if (D === qua) add(cartaoFicha(u, 'semanal', seg, 'Ficha semanal', sem + 'hoje é quarta-feira'));
     else if (D > qua && ps.f < ps.t && (gestor() || editavel(u.id, 'semanal', seg)))
-      wrap.appendChild(cartaoFicha(u, 'semanal', seg, 'Ficha semanal · atrasada', sem + 'era para quarta ' + CL.br(qua).slice(0, 5)));
+      add(cartaoFicha(u, 'semanal', seg, 'Ficha semanal · atrasada', sem + 'era para quarta ' + CL.br(qua).slice(0, 5)));
     var loteRacao = null;
     avs.forEach(function (av) {
       var fs = CL.fases(S.boot.lotes, av.id, D), p = av.nome ? av.nome + ' · ' : '';
       if (!loteRacao) loteRacao = (fs.alojado || fs.preparacao || {}).lote;
-      if (fs.preparacao) wrap.appendChild(cartaoFicha(av, 'preparacao', fs.preparacao.lote, p + 'Preparação para o alojamento', 'Lote ' + fs.preparacao.lote + ' · uma vez'));
+      if (fs.preparacao) add(cartaoFicha(av, 'preparacao', fs.preparacao.lote, p + 'Preparação para o alojamento', 'Lote ' + fs.preparacao.lote + ' · uma vez'));
       if (fs.apanha) {
-        wrap.appendChild(cartaoFicha(av, 'apanha', fs.apanha.lote, p + 'Apanha / abate', 'Lote ' + fs.apanha.lote + ' · uma vez'));
-        wrap.appendChild(cartaoFicha(av, 'vazio', fs.apanha.lote, p + 'Vazio sanitário', 'Lote ' + fs.apanha.lote + ' · uma vez'));
+        add(cartaoFicha(av, 'apanha', fs.apanha.lote, p + 'Apanha / abate', 'Lote ' + fs.apanha.lote + ' · uma vez'));
+        add(cartaoFicha(av, 'vazio', fs.apanha.lote, p + 'Vazio sanitário', 'Lote ' + fs.apanha.lote + ' · uma vez'));
       }
     });
-    if (loteRacao) wrap.appendChild(cartaoRacao(u, loteRacao, D));
-    if (gestor()) {
-      var a = val(u.id, 'assinatura', D, 'ok');
-      wrap.appendChild(h('div', { class: 'chips' }, a && CL.marcado(a.v)
-        ? h('span', { class: 'chip ok' }, ic('feitoTudo'), 'Dia concluído por ' + primeiroNome(a.por) + ' às ' + hora(a.t))
-        : h('span', { class: 'chip nao' }, ic('relogio'), 'Dia ainda não concluído')));
-    }
+    if (loteRacao) add(cartaoRacao(u, loteRacao, D));
     var tf = 0, tt = 0;
-    wrap.querySelectorAll('details.card[data-t]').forEach(function (c) { tf += +c.dataset.f; tt += +c.dataset.t; });
-    var pct = tt ? Math.floor(100 * tf / tt) : 0, assin = val(u.id, 'assinatura', D, 'ok');
-    anel.style.setProperty('--v', pct); anel.firstChild.textContent = pct + '%';
-    txtHeroi.textContent = assin && CL.marcado(assin.v) ? 'Dia concluído às ' + hora(assin.t) + ' · ' + tf + ' de ' + tt + ' itens'
-      : tf + ' de ' + tt + ' itens feitos';
+    cards.forEach(function (c) { if (c.dataset.t) { tf += +c.dataset.f; tt += +c.dataset.t; } });
+
+    /* uma ficha aberta em tela própria */
+    if (S.ficha && S.ficha !== '*') {
+      var sel = cards.filter(function (c) { return c.dataset.id === S.ficha; })[0];
+      if (sel) return telaFicha(sel, u, D);
+      S.ficha = null;
+    }
+
+    var wrap = h('div', { class: 'tela-dia' }), _ap = wrap.appendChild.bind(wrap);
+    wrap.appendChild = function (x) { return x ? _ap(x) : null; };
+    var hr = new Date().getHours(), ola = hr < 12 ? 'Bom dia' : hr < 18 ? 'Boa tarde' : 'Boa noite';
+    wrap.appendChild(h('section', { class: 'heroi-bloco' },
+      h('div', { class: 'avatar' }, ic('galinha')),
+      h('div', null, h('h2', null, ola + ', ' + primeiroNome(S.boot.nome) + '!'), h('p', null, u.nome + ' · ' + diaPorExtenso(D)))));
+    wrap.appendChild(cartaoDias(D, u));
+    if (modoAdmin || us.length > 1) wrap.appendChild(h('div', { class: 'topo' },
+      us.length > 1 ? h('select', { class: 'campo', 'aria-label': 'Núcleo', onchange: function (e) { S.unidade = e.target.value; pintar(); } },
+        us.map(function (x) { return h('option', { value: x.id, selected: x.id === u.id }, x.nome); })) : h('h2', { class: 'titulo-l' }, u.nome),
+      modoAdmin && admin() ? h('label', { class: 'troca' }, h('input', { type: 'checkbox', checked: S.corrigir, onchange: function (e) { S.corrigir = e.target.checked; pintar(); } }), h('span', { class: 'switch' }), 'Corrigir') : null));
+    wrap.appendChild(faixaDia(u, D, tf, tt));
+    wrap.appendChild(h('div', { class: 'resumo' }, avs.map(function (av) { return blocoAviario(av, D); })));
+    if (S.ficha === '*') {
+      wrap.appendChild(h('div', { class: 'tit-fichas' }, h('span', null, D === hoje() ? 'Fichas de hoje' : 'Fichas de ' + CL.br(D).slice(0, 5)),
+        h('button', { class: 'btn texto', id: 'ver-blocos', onclick: function () { S.ficha = null; pintar(); } }, ic('painel', 'p'), 'Ver em blocos')));
+      cards.forEach(function (c) { wrap.appendChild(c); });
+    } else {
+      wrap.appendChild(h('div', { class: 'tit-fichas' }, h('span', null, D === hoje() ? 'Fichas de hoje' : 'Fichas de ' + CL.br(D).slice(0, 5)),
+        h('button', { class: 'btn texto', id: 'ver-todas', onclick: function () { S.ficha = '*'; pintar(); } }, ic('lista', 'p'), 'Ver em lista')));
+      wrap.appendChild(h('div', { class: 'blocos' }, cards.map(bloco)));
+    }
     return wrap;
+  }
+
+  function diaPorExtenso(D) {
+    var semana = ['segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado', 'domingo'][CL.weekday(D)];
+    return (D === hoje() ? 'hoje, ' : '') + semana + ', ' + CL.br(D).slice(0, 5);
+  }
+
+  /* Bloco (atalho) de uma ficha na tela inicial */
+  function bloco(c) {
+    var m = c._m, p = m.p, completo = p && p.t && p.f === p.t;
+    var linha = p && p.t ? p.f + ' de ' + p.t : (m.textoNum || (m.ficha === 'racao' ? 'Registrar entrega' : m.sub || ''));
+    return h('button', { class: 'bloco' + (completo ? ' feito' : '') + ' ficha-' + m.ficha, 'data-id': c.dataset.id, onclick: function () { S.ficha = c.dataset.id; pintar(); window.scrollTo(0, 0); } },
+      h('span', { class: 'circ' }, ic(completo ? 'check' : ICONE_FICHA[m.ficha] || 'nota')),
+      h('span', { class: 'tx' }, h('b', { class: 'tt' }, m.titulo), h('small', null, linha)),
+      p && p.t ? h('span', { class: 'pr' + (completo ? ' ok' : '') }, h('i', { style: 'width:' + Math.round(100 * p.f / p.t) + '%' })) : null);
+  }
+
+  /* Tela de uma ficha: cabeçalho com voltar + o cartão aberto */
+  function telaFicha(card, u, D) {
+    card.open = true; card.classList.add('fixo');
+    var sm = card.querySelector('summary'); if (sm) sm.addEventListener('click', function (e) { e.preventDefault(); });
+    var voltar = function () { S.ficha = null; pintar(); window.scrollTo(0, 0); };
+    return h('div', { class: 'tela-dia detalhe' },
+      h('section', { class: 'heroi-bloco volta' },
+        h('button', { class: 'voltar', onclick: voltar }, ic('voltar', 'p'), 'Voltar'),
+        h('h2', null, D === hoje() ? 'Fichas de hoje' : 'Fichas de ' + CL.br(D).slice(0, 5)),
+        h('p', null, u.nome + ' · ' + diaPorExtenso(D))),
+      card,
+      h('button', { class: 'btn contorno voltar-baixo', onclick: voltar }, ic('voltar', 'p'), 'Voltar ao início'));
+  }
+
+  /* Faixa azul: andamento do dia e botão de concluir */
+  function faixaDia(u, D, tf, tt) {
+    var v = val(u.id, 'assinatura', D, 'ok'), feito = v && CL.marcado(v.v), pode = !gestor() && editavel(u.id, 'assinatura', D), acao = null, tit;
+    if (feito) {
+      tit = v.pend ? 'Concluído · aguardando envio' : 'Dia concluído' + (gestor() && v.por ? ' por ' + primeiroNome(v.por) : '') + ' às ' + hora(v.t);
+      if (pode) acao = h('button', { class: 'acao', onclick: function () {
+        dialogo('Desfazer a conclusão?', 'O dia ' + CL.br(D) + ' volta a ficar em aberto.', null, 'Desfazer', function () { marcar(u.id, 'assinatura', D, 'ok', 0); });
+      } }, 'Desfazer');
+    } else {
+      tit = gestor() ? 'Dia ainda não concluído' : pode ? 'Falta concluir o dia' : 'Prazo encerrado — dia não concluído';
+      if (pode) acao = h('button', { class: 'acao', onclick: function () {
+        var p = progressoDuplo(u, 'diaria', D);
+        dialogo('Concluir o dia ' + CL.br(D).slice(0, 5) + '?', p.f < p.t ? 'Ainda faltam ' + (p.t - p.f) + ' item(ns) na ficha diária. Concluir mesmo assim?' : 'Isso registra que você terminou as fichas de hoje.', null, 'Concluir', function () { marcar(u.id, 'assinatura', D, 'ok', 1); });
+      } }, 'Concluir', ic('seta2', 'p'));
+    }
+    return h('div', { class: 'faixa-dia' + (feito ? ' feito' : '') },
+      h('div', { class: 'tx' }, h('small', null, ic(feito ? 'feitoTudo' : 'relogio', 'p'), (D === hoje() ? 'Hoje' : CL.br(D).slice(0, 5)) + ' · ' + tf + ' de ' + tt + ' itens'), h('b', null, tit)), acao);
   }
 
   function blocoAviario(av, D) {
@@ -359,21 +417,22 @@
     return h('div', { class: 'av' }, h('small', null, (av.nome || '—') + (lote ? ' · Lote ' + lote : '')), grande, sub ? h('small', { class: 'aloj' }, sub) : null);
   }
 
-  function seletorDias(D, u) {
-    var t = hoje(), box = h('div', { class: 'dias', role: 'tablist' });
+  /* Cartão "Dias concluídos": últimos 7 dias; check = dia concluído; toque escolhe o dia */
+  function cartaoDias(D, u) {
+    var t = hoje(), linha = h('div', { class: 'dias', role: 'tablist' });
     for (var k = 6; k >= 0; k--) {
       (function (d) {
         var aberto = gestor() ? true : CL.janela(ctx(), S.unidade, 'diaria', d).fim >= Date.now();
-        var a = val(u.id, 'assinatura', d, 'ok');
-        var rot = d === t ? 'Hoje' : d === CL.addDays(t, -1) ? 'Ontem' : DIAS[CL.weekday(d)];
-        box.appendChild(h('button', {
-          class: 'dia' + (d === D ? ' sel' : '') + (aberto ? '' : ' fechado'), role: 'tab', 'aria-selected': d === D ? 'true' : 'false',
-          onclick: function () { S.dia = d; S.diaAuto = d === hoje(); pintar(); }
-        }, h('b', null, rot), h('span', null, d.slice(8)), a && CL.marcado(a.v) ? h('i', { class: 'ponto' }) : null));
+        var a = val(u.id, 'assinatura', d, 'ok'), ok = a && CL.marcado(a.v);
+        var rot = d === t ? 'Hoje' : DIAS[CL.weekday(d)];
+        linha.appendChild(h('button', {
+          class: 'dia' + (d === D ? ' sel' : '') + (ok ? ' ok' : '') + (aberto ? '' : ' fechado'), role: 'tab', 'aria-selected': d === D ? 'true' : 'false',
+          'aria-label': CL.br(d) + (ok ? ', concluído' : ''),
+          onclick: function () { S.dia = d; S.diaAuto = d === hoje(); if (S.ficha !== '*') S.ficha = null; pintar(); }
+        }, h('span', { class: 'bola' }, ok ? ic('check') : d.slice(8)), h('b', null, rot)));
       })(CL.addDays(t, -k));
     }
-    setTimeout(function () { box.scrollLeft = box.scrollWidth; }, 0);
-    return box;
+    return h('div', { class: 'cartao-dias' }, h('h3', null, 'Dias concluídos'), linha);
   }
 
   /* Fichas diárias: cada item marca por aviário (toque no texto = os dois) */
@@ -477,6 +536,9 @@
         ? [ic('feitoTudo'), 'Conferido por ' + primeiroNome(conf.por) + ' em ' + dataHora(conf.t), admin() ? h('button', { class: 'btn texto', onclick: function () { marcar(u.id, 'conferido', ficha + '@' + ref, 'ok', 0); } }, 'Desfazer') : null]
         : h('button', { class: 'btn contorno', onclick: function () { marcar(u.id, 'conferido', ficha + '@' + ref, 'ok', 1); } }, ic('feitoTudo'), 'Marcar como conferido')) : null);
     if (comAnel) { det.dataset.f = p.f; det.dataset.t = p.t; }
+    det.dataset.id = id; det._m = { titulo: titulo, sub: sub, p: p, ficha: ficha, textoNum: textoNum };
+    if (completo && S.voltarAo === id) { S.voltarAo = null; if (S.ficha === id) setTimeout(function () { if (S.ficha === id) { S.ficha = null; pintar(); window.scrollTo(0, 0); } }, 900); }
+    if (!completo && S.ficha === id) S.voltarAo = id;
     det.addEventListener('toggle', function () { if (det.open) S.abertos[id] = true; else delete S.abertos[id]; });
     return det;
   }
@@ -595,7 +657,7 @@
         h('div', { class: 'linhas' }, h('div', { class: 'lin' }, h('span', null, 'Ficha semanal'), barra(ps), h('span', { class: 'n' }, ps.f + '/' + ps.t))),
         h('div', { class: 'chips' }, h('span', { class: 'chip' }, ic('nuvemOk'), ult ? 'Último envio ' + dataHora(ult) : 'Ainda sem envios')),
         ocorr.length ? h('div', { class: 'ocorr' }, h('b', null, ic('alerta'), 'Ocorrências'), ocorr.map(function (o) { return h('div', null, h('b', { style: 'display:inline' }, o.d + ': '), o.t); })) : null,
-        h('div', { class: 'acoes' }, h('button', { class: 'btn tonal', onclick: function () { S.unidade = u.id; S.dia = D; S.diaAuto = true; S.aba = 'dia'; pintar(); window.scrollTo(0, 0); } }, ic('dia'), 'Ver o dia'))));
+        h('div', { class: 'acoes' }, h('button', { class: 'btn tonal', onclick: function () { S.unidade = u.id; S.dia = D; S.diaAuto = true; S.aba = 'dia'; S.ficha = null; pintar(); window.scrollTo(0, 0); } }, ic('dia'), 'Ver o dia'))));
     });
     return box;
   }
