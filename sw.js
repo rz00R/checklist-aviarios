@@ -1,7 +1,7 @@
 /* Service worker: deixa o app abrir sem internet e envia as marcações quando a conexão voltar. */
 importScripts('logic.js', 'core.js');
-var CACHE = 'checklist-v30';
-var ARQUIVOS = ['./', 'index.html', 'app.js', 'logic.js', 'core.js', 'config.js', 'manifest.webmanifest', 'icone-192.png', 'icone-512.png'];
+var CACHE = 'checklist-v31';
+var ARQUIVOS = ['./', 'index.html', 'app.js', 'logic.js', 'core.js', 'config.js', 'manifest.webmanifest', 'icone-192.png', 'icone-512.png', 'fontes/outfit-latin-300-normal.woff2', 'fontes/outfit-latin-400-normal.woff2', 'fontes/outfit-latin-500-normal.woff2', 'fontes/outfit-latin-600-normal.woff2', 'fontes/outfit-latin-700-normal.woff2'];
 
 self.addEventListener('install', function (e) {
   e.waitUntil(caches.open(CACHE).then(function (c) { return c.addAll(ARQUIVOS); }).then(function () { return self.skipWaiting(); }));

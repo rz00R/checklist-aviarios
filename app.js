@@ -327,6 +327,12 @@
       }
     });
     if (loteRacao) add(cartaoRacao(u, loteRacao, D));
+    /* fichas de uma vez só por lote: depois de completas, só aparecem no dia em que foram feitas */
+    var UMA_VEZ = ['forno_inicio', 'forno_fim', 'preparacao', 'apanha', 'vazio'];
+    cards = cards.filter(function (c) {
+      var m = c._m; if (UMA_VEZ.indexOf(m.ficha) < 0 || !(m.p && m.p.t && m.p.f === m.p.t)) return true;
+      var t = ultimaMarca(m.uid, m.ficha, m.refs); return t && CL.dateStr(t) === D;
+    });
     var tf = 0, tt = 0;
     cards.forEach(function (c) { if (c.dataset.t) { tf += +c.dataset.f; tt += +c.dataset.t; } });
     /* quando a última marcação deixa o dia em 100%, o dia é concluído sozinho */
@@ -370,6 +376,19 @@
       wrap.appendChild(h('div', { class: 'rodape-blocos' }, h('button', { class: 'btn texto', id: 'ver-todas', onclick: function () { navegar({ ficha: '*' }); } }, ic('lista', 'p'), 'Ver todas as fichas em lista')));
     }
     return wrap;
+  }
+
+  /* hora da última marcação feita numa ficha (para saber em que dia ela foi preenchida) */
+  function ultimaMarca(uid, ficha, refs) {
+    var max = 0;
+    function olhar(k, t, v) {
+      var p = k.split('|'); if (p[1] !== ficha || refs.indexOf(p[2]) < 0) return;
+      if (p[0] !== uid && p[0].indexOf(uid + ':') !== 0) return;
+      if (CL.marcado(v) && t > max) max = t;
+    }
+    Object.keys(S.estado).forEach(function (k) { var e = S.estado[k]; olhar(k, e.t, e.v); });
+    Object.keys(S.fila).forEach(function (k) { var o = S.fila[k]; olhar(k, o.t, o.v); });
+    return max;
   }
 
   function diaPorExtenso(D) {
@@ -532,7 +551,9 @@
     if (ficha === 'forno') sub = avs.map(function (av) { var fs = CL.fases(S.boot.lotes, av.id, D); return (av.nome ? av.nome + ' ' : '') + 'dia ' + (CL.diffDays(D, fs.forno.aloj) + 2); }).join(' · ') + ' do aquecimento';
     else sub = 'Uma vez por lote · ' + avs.map(function (av) { return (av.nome ? av.nome + ' ' : '') + 'lote ' + CL.fases(S.boot.lotes, av.id, D).forno.lote; }).join(' · ');
     var refConf = ficha === 'forno' ? D : alvos[0].ref;
-    return cartao(ficha + '@' + D + '@' + u.id, titulo, sub, progressoAlvos(alvos, ficha), pode, corpo, u, ficha, refConf);
+    var det = cartao(ficha + '@' + D + '@' + u.id, titulo, sub, progressoAlvos(alvos, ficha), pode, corpo, u, ficha, refConf);
+    det._m.refs = alvos.map(function (a) { return a.ref; });
+    return det;
   }
 
   function cartaoFicha(u, ficha, ref, titulo, sub) {
@@ -569,7 +590,7 @@
         ? [ic('feitoTudo'), 'Conferido por ' + primeiroNome(conf.por) + ' em ' + dataHora(conf.t), admin() ? h('button', { class: 'btn texto', onclick: function () { marcar(u.id, 'conferido', ficha + '@' + ref, 'ok', 0); } }, 'Desfazer') : null]
         : h('button', { class: 'btn texto', onclick: function () { marcar(u.id, 'conferido', ficha + '@' + ref, 'ok', 1); } }, ic('feitoTudo'), 'Marcar como conferido')) : null);
     if (comAnel) { det.dataset.f = p.f; det.dataset.t = p.t; }
-    det.dataset.id = id; det._m = { titulo: titulo, sub: sub, p: p, ficha: ficha, textoNum: textoNum };
+    det.dataset.id = id; det._m = { titulo: titulo, sub: sub, p: p, ficha: ficha, textoNum: textoNum, uid: u.id, refs: [ref] };
     if (completo && S.voltarAo === id) { S.voltarAo = null; if (S.ficha === id) setTimeout(function () { if (S.ficha === id) navegar({ ficha: null }); }, 900); }
     if (!completo && S.ficha === id) S.voltarAo = id;
     det.addEventListener('toggle', function () { if (det.open) S.abertos[id] = true; else delete S.abertos[id]; });
@@ -623,7 +644,7 @@
   }
 
   function cartaoRacao(u, lote, D) {
-    var refs = entregasDo(u.id, lote), corpo = [], itens = itensDa('racao'), aberta = false, nConc = 0;
+    var refs = entregasDo(u.id, lote), corpo = [], itens = itensDa('racao'), aberta = false, nConc = 0, nDia = 0, nDiaConc = 0;
     var campoData = (itens.filter(function (x) { return x.tipo === 'data'; })[0] || {}).id;
     var podeCriar = !gestor() || (admin() && S.corrigir);
     if (!refs.length) corpo.push(h('p', { class: 'dica' }, 'Nenhuma entrega registrada neste lote. Preencha na hora da descarga.'));
@@ -631,6 +652,7 @@
       var pode = editavel(u.id, 'racao', ref), dt = val(u.id, 'racao', ref, campoData), p = progresso(u.id, 'racao', ref);
       var fim = val(u.id, 'assinatura', ref, 'ok'), concluida = fim && CL.marcado(fim.v);
       if (concluida) nConc++;
+      if (dt && dt.v === D) { nDia++; if (concluida) nDiaConc++; }
       if (!concluida && pode && S.versaoServidor >= 2) aberta = true;
       var bloco = h('details', { class: 'entrega', open: !concluida && pode && !S.fechados['ent' + ref] },
         h('summary', null, h('span', null, 'Entrega ' + (n + 1) + (dt && dt.v ? ' · ' + CL.br(dt.v).slice(0, 5) : '')),
@@ -655,9 +677,10 @@
       class: 'btn tonal', onclick: function () { if (campoData) marcar(u.id, 'racao', lote + '#' + Date.now().toString(36), campoData, D); }
     }, ic('mais'), 'Registrar entrega de ração')));
     var det = cartao('racao@' + lote + '@' + u.id, 'Recebimento de ração', 'Lote ' + lote, null, true, corpo, u, 'racao', lote, refs.length ? refs.length + (refs.length > 1 ? ' entregas' : ' entrega') : '');
-    if (refs.length && nConc === refs.length) det._m.feito = true;   // só entregas concluídas: bloco fica verde
-    else if (refs.length && nConc) det._m.linha = nConc + ' de ' + refs.length + ' entregas concluídas';
-    else if (refs.length) det._m.linha = 'Entrega em aberto';
+    /* bloco da tela inicial: olha só as entregas do dia escolhido */
+    if (nDia && nDiaConc === nDia) { det._m.feito = true; det._m.linha = nDia > 1 ? nDia + ' entregas concluídas' : 'Entrega concluída'; }
+    else if (nDia) det._m.linha = nDiaConc ? nDiaConc + ' de ' + nDia + ' entregas concluídas' : 'Entrega em aberto';
+    else det._m.linha = 'Registrar entrega' + (refs.length ? ' · ' + refs.length + ' no lote' : '');
     return det;
   }
 

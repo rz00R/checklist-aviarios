@@ -33,6 +33,12 @@
 <link rel="icon" href="icone-192.png">
 <link rel="apple-touch-icon" href="icone-192.png">
 <style>
+/* Fonte Outfit (licença OFL, arquivos em fontes/) — parecida com a do app de referência */
+@font-face { font-family: 'Outfit'; font-style: normal; font-weight: 300; font-display: swap; src: url('fontes/outfit-latin-300-normal.woff2') format('woff2'); }
+@font-face { font-family: 'Outfit'; font-style: normal; font-weight: 400; font-display: swap; src: url('fontes/outfit-latin-400-normal.woff2') format('woff2'); }
+@font-face { font-family: 'Outfit'; font-style: normal; font-weight: 500; font-display: swap; src: url('fontes/outfit-latin-500-normal.woff2') format('woff2'); }
+@font-face { font-family: 'Outfit'; font-style: normal; font-weight: 600; font-display: swap; src: url('fontes/outfit-latin-600-normal.woff2') format('woff2'); }
+@font-face { font-family: 'Outfit'; font-style: normal; font-weight: 700; font-display: swap; src: url('fontes/outfit-latin-700-normal.woff2') format('woff2'); }
 /* Cores: azul-escuro no topo e na barra de baixo, azul vivo nos botões e ícones. A versão de imprimir continua no marrom das fichas. */
 :root {
   color-scheme: light;
@@ -69,7 +75,7 @@
 @media print { .btn-tema { display: none !important; } }
 * { box-sizing: border-box; min-width: 0; -webkit-tap-highlight-color: transparent; }
 html { -webkit-text-size-adjust: 100%; }
-body { margin: 0; background: var(--surface); color: var(--on-surface); font: 400 16px/1.5 Roboto, "Google Sans", system-ui, -apple-system, "Segoe UI", sans-serif; overflow-x: clip; letter-spacing: .1px; }
+body { margin: 0; background: var(--surface); color: var(--on-surface); font: 400 16px/1.5 Outfit, Roboto, system-ui, -apple-system, "Segoe UI", sans-serif; overflow-x: clip; letter-spacing: .1px; }
 button, input, select, textarea { font: inherit; color: inherit; }
 .ic { width: 24px; height: 24px; fill: currentColor; flex: none; }
 .ic.p { width: 18px; height: 18px; }
@@ -159,7 +165,7 @@ details[open] > summary .seta { transform: rotate(180deg); }
 .heroi .estado .ic { width: 22px; height: 22px; }
 .heroi .estado .txt { display: none; }
 .heroi .estado.off { background: var(--warn-c); color: var(--on-warn-c); }
-.estado .contador { position: absolute; top: -4px; right: -4px; min-width: 20px; height: 20px; border-radius: 10px; background: #D93025; color: #fff; font: 700 12px/20px Roboto, system-ui, sans-serif; font-style: normal; text-align: center; padding: 0 5px; }
+.estado .contador { position: absolute; top: -4px; right: -4px; min-width: 20px; height: 20px; border-radius: 10px; background: #D93025; color: #fff; font: 700 12px/20px Outfit, Roboto, system-ui, sans-serif; font-style: normal; text-align: center; padding: 0 5px; }
 body:not(.heroi) .estado .contador { display: none; }
 button.estado { border: 0; font: inherit; font-size: 13px; font-weight: 500; cursor: pointer; }
 .heroi .btn-tema { color: #fff; }
