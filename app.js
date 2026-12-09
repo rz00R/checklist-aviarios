@@ -220,12 +220,13 @@
     var el = document.getElementById('status'); if (!el) return;
     el.textContent = '';
     if (!S.cfg || !S.boot) return;
-    var cls = 'estado', icone = 'nuvemOk', txt;
-    if (!navigator.onLine) { cls += ' off'; icone = 'nuvemOff'; txt = S.filaN ? S.filaN + ' no celular' : 'Sem internet'; }
-    else if (S.sincronizando) { cls += ' gira'; icone = 'sync'; txt = S.filaN ? 'Enviando ' + S.filaN : 'Atualizando'; }
-    else if (S.filaN) { cls += ' off'; icone = 'sync'; txt = S.filaN + ' a enviar'; }
-    else txt = S.ultimoContato ? 'Salvo ' + hora(S.ultimoContato) : 'Salvo';
-    el.appendChild(h('span', { class: cls, title: 'Situação do envio' }, ic(icone, 'p'), txt));
+    var cls = 'estado', icone = 'nuvemOk', txt, longo;
+    if (!navigator.onLine) { cls += ' off'; icone = 'nuvemOff'; txt = S.filaN ? S.filaN + ' no celular' : 'Sem internet'; longo = S.filaN ? S.filaN + ' marcação(ões) guardada(s) neste celular. Vão sozinhas quando o sinal voltar.' : 'Sem internet agora. Pode marcar normalmente: fica guardado no celular.'; }
+    else if (S.sincronizando) { cls += ' gira'; icone = 'sync'; txt = S.filaN ? 'Enviando ' + S.filaN : 'Atualizando'; longo = 'Atualizando com a planilha…'; }
+    else if (S.filaN) { cls += ' off'; icone = 'sync'; txt = S.filaN + ' a enviar'; longo = S.filaN + ' marcação(ões) esperando para enviar.'; }
+    else { txt = S.ultimoContato ? 'Salvo ' + hora(S.ultimoContato) : 'Salvo'; longo = 'Tudo salvo na planilha' + (S.ultimoContato ? ' (última vez às ' + hora(S.ultimoContato) + ').' : '.'); }
+    el.appendChild(h('button', { class: cls, title: txt, 'aria-label': txt, onclick: function () { dialogo(txt, longo, null, null, null); } },
+      ic(icone, 'p'), h('span', { class: 'txt' }, txt), S.filaN ? h('i', { class: 'contador' }, S.filaN) : null));
   }
 
   function pintarFaixas() {
@@ -338,24 +339,29 @@
     var wrap = h('div', { class: 'tela-dia' }), _ap = wrap.appendChild.bind(wrap);
     wrap.appendChild = function (x) { return x ? _ap(x) : null; };
     var hr = new Date().getHours(), ola = hr < 12 ? 'Bom dia' : hr < 18 ? 'Boa tarde' : 'Boa noite';
+    var idades = avs.map(function (av) {
+      var fs = CL.fases(S.boot.lotes, av.id, D), n = av.nome || '';
+      return fs.alojado ? n + ' ' + (CL.diffDays(D, fs.alojado.aloj) + 1) + 'º dia' : fs.apanha ? n + ' apanha/vazio' : n + ' sem lote';
+    }).join(' · ');
     wrap.appendChild(h('section', { class: 'heroi-bloco' },
       h('div', { class: 'avatar' }, ic('galinha')),
-      h('div', null, h('h2', null, ola + ', ' + primeiroNome(S.boot.nome) + '!'), h('p', null, u.nome + ' · ' + diaPorExtenso(D)))));
+      h('div', { class: 'nome-nucleo' }, u.nome),
+      h('div', { class: 'idades' }, idades),
+      h('h2', null, ola + ', ' + primeiroNome(S.boot.nome) + '!')));
     wrap.appendChild(cartaoDias(D, u));
     if (modoAdmin || us.length > 1) wrap.appendChild(h('div', { class: 'topo' },
       us.length > 1 ? h('select', { class: 'campo', 'aria-label': 'Núcleo', onchange: function (e) { S.unidade = e.target.value; pintar(); } },
         us.map(function (x) { return h('option', { value: x.id, selected: x.id === u.id }, x.nome); })) : h('h2', { class: 'titulo-l' }, u.nome),
       modoAdmin && admin() ? h('label', { class: 'troca' }, h('input', { type: 'checkbox', checked: S.corrigir, onchange: function (e) { S.corrigir = e.target.checked; pintar(); } }), h('span', { class: 'switch' }), 'Corrigir') : null));
     wrap.appendChild(faixaDia(u, D, tf, tt));
-    wrap.appendChild(h('div', { class: 'resumo' }, avs.map(function (av) { return blocoAviario(av, D); })));
     if (S.ficha === '*') {
+      wrap.appendChild(h('div', { class: 'resumo' }, avs.map(function (av) { return blocoAviario(av, D); })));
       wrap.appendChild(h('div', { class: 'tit-fichas' }, h('span', null, D === hoje() ? 'Fichas de hoje' : 'Fichas de ' + CL.br(D).slice(0, 5)),
         h('button', { class: 'btn texto', id: 'ver-blocos', onclick: function () { S.ficha = null; pintar(); } }, ic('painel', 'p'), 'Ver em blocos')));
       cards.forEach(function (c) { wrap.appendChild(c); });
     } else {
-      wrap.appendChild(h('div', { class: 'tit-fichas' }, h('span', null, D === hoje() ? 'Fichas de hoje' : 'Fichas de ' + CL.br(D).slice(0, 5)),
-        h('button', { class: 'btn texto', id: 'ver-todas', onclick: function () { S.ficha = '*'; pintar(); } }, ic('lista', 'p'), 'Ver em lista')));
       wrap.appendChild(h('div', { class: 'blocos' }, cards.map(bloco)));
+      wrap.appendChild(h('div', { class: 'rodape-blocos' }, h('button', { class: 'btn texto', id: 'ver-todas', onclick: function () { S.ficha = '*'; pintar(); } }, ic('lista', 'p'), 'Ver todas as fichas em lista')));
     }
     return wrap;
   }
@@ -371,8 +377,7 @@
     var linha = p && p.t ? p.f + ' de ' + p.t : (m.textoNum || (m.ficha === 'racao' ? 'Registrar entrega' : m.sub || ''));
     return h('button', { class: 'bloco' + (completo ? ' feito' : '') + ' ficha-' + m.ficha, 'data-id': c.dataset.id, onclick: function () { S.ficha = c.dataset.id; pintar(); window.scrollTo(0, 0); } },
       h('span', { class: 'circ' }, ic(completo ? 'check' : ICONE_FICHA[m.ficha] || 'nota')),
-      h('span', { class: 'tx' }, h('b', { class: 'tt' }, m.titulo), h('small', null, linha)),
-      p && p.t ? h('span', { class: 'pr' + (completo ? ' ok' : '') }, h('i', { style: 'width:' + Math.round(100 * p.f / p.t) + '%' })) : null);
+      h('span', { class: 'tx' }, h('b', { class: 'tt' }, m.titulo), h('small', null, linha)));
   }
 
   /* Tela de uma ficha: cabeçalho com voltar + o cartão aberto */
@@ -429,7 +434,7 @@
           class: 'dia' + (d === D ? ' sel' : '') + (ok ? ' ok' : '') + (aberto ? '' : ' fechado'), role: 'tab', 'aria-selected': d === D ? 'true' : 'false',
           'aria-label': CL.br(d) + (ok ? ', concluído' : ''),
           onclick: function () { S.dia = d; S.diaAuto = d === hoje(); if (S.ficha !== '*') S.ficha = null; pintar(); }
-        }, h('span', { class: 'bola' }, ok ? ic('check') : d.slice(8)), h('b', null, rot)));
+        }, h('span', { class: 'bola' }, ok ? ic('check') : null), h('b', null, rot)));
       })(CL.addDays(t, -k));
     }
     return h('div', { class: 'cartao-dias' }, h('h3', null, 'Dias concluídos'), linha);
