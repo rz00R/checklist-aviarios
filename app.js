@@ -1,7 +1,7 @@
 /* Checklist dos Aviários — app do celular (Material Design 3) */
 (function () {
   'use strict';
-  var VERSAO = 'v43';   // igual a window.VERSAO_PAGINA (index.html) e ao CACHE do sw.js
+  var VERSAO = 'v44';   // igual a window.VERSAO_PAGINA (index.html) e ao CACHE do sw.js
   var DIAS = ['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom'];
   var SEMANAL_PADRAO = '2026-12-16';
   var S = {
@@ -646,7 +646,7 @@
     var nomes = alvos.length > 1 || alvos[0].nome;
     return h('div', { class: 'item dup' + (todos ? ' ok' : '') + (pode ? '' : ' bloq') },
       h('button', { class: 'cb-btn', type: 'button', disabled: !pode, 'aria-label': ['Desmarcar', 'Marcar', 'Não se aplica hoje'][proximo] + ' (todos)', onclick: function () { alterna(alvos, proximo); } },
-        h('span', { class: 'cb' + (todosNa ? ' na' : todos ? ' on' : algum ? ' meio' : '') }, ic(todosNa ? 'proibido' : algum && !todos ? 'menos' : 'check'))),
+        h('span', { class: 'cb' + (todosNa ? ' na' : todos ? ' on' : algum ? ' meio' : '') }, ic(todosNa ? 'menos' : algum && !todos ? 'menos' : 'check'))),
       h('div', { class: 'txt' },
         h('span', { class: 'rot', onclick: function () { alterna(alvos, proximo); } }, x.texto),
         nomes ? h('div', { class: 'pavs' }, alvos.map(function (a, i) {
@@ -749,7 +749,7 @@
       var ok = CL.marcado(atual), naoAplica = CL.naoSeAplica(atual);
       return h('label', { class: 'item' + (ok ? ' ok' : '') + (pode ? '' : ' bloq') },
         h('input', { type: 'checkbox', checked: ok, disabled: !pode, onchange: function () { marcar(u.id, ficha, ref, x.id, naoAplica ? 0 : ok ? 2 : 1); } }),
-        h('span', { class: 'cb' + (naoAplica ? ' na' : '') }, ic(naoAplica ? 'proibido' : 'check')),
+        h('span', { class: 'cb' + (naoAplica ? ' na' : '') }, ic(naoAplica ? 'menos' : 'check')),
         h('span', { class: 'txt' }, x.texto, ok || (v && v.pend) ? meta(v) : null));
     }
     var input;
