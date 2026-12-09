@@ -1,7 +1,7 @@
 /* Checklist dos Aviários — app do celular (Material Design 3) */
 (function () {
   'use strict';
-  var VERSAO = 'v41';   // igual a window.VERSAO_PAGINA (index.html) e ao CACHE do sw.js
+  var VERSAO = 'v42';   // igual a window.VERSAO_PAGINA (index.html) e ao CACHE do sw.js
   var DIAS = ['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom'];
   var SEMANAL_PADRAO = '2026-12-16';
   var S = {
@@ -200,7 +200,9 @@
   /* ---------- pintura ---------- */
   function pintar() {
     var ativo = document.activeElement;
-    if (ativo && /INPUT|TEXTAREA|SELECT/.test(ativo.tagName) && ativo.type !== 'checkbox' && document.getElementById('principal').contains(ativo)) {
+    /* não redesenha enquanto a pessoa digita (perderia o texto); lista de escolha e data podem redesenhar na hora */
+    var digitando = ativo && (ativo.tagName === 'TEXTAREA' || (ativo.tagName === 'INPUT' && /^(text|search|number|tel|email)$/.test(ativo.type)));
+    if (digitando && document.getElementById('principal').contains(ativo)) {
       S.renderPendente = true; pintarStatus(); return;
     }
     S.renderPendente = false;
@@ -370,7 +372,7 @@
       h('h2', null, ola + ', ' + primeiroNome(S.boot.nome) + '!')));
     wrap.appendChild(cartaoDias(D, u));
     if (modoAdmin || us.length > 1) wrap.appendChild(h('div', { class: 'topo' },
-      us.length > 1 ? h('select', { class: 'campo', 'aria-label': 'Núcleo', onchange: function (e) { S.unidade = e.target.value; pintar(); } },
+      us.length > 1 ? h('select', { class: 'campo', 'aria-label': 'Núcleo', onchange: function (e) { S.unidade = e.target.value; S.diasAncora = null; e.target.blur(); pintar(); } },
         us.map(function (x) { return h('option', { value: x.id, selected: x.id === u.id }, x.nome); })) : h('h2', { class: 'titulo-l' }, u.nome),
       modoAdmin && admin() ? h('label', { class: 'troca' }, h('input', { type: 'checkbox', checked: S.corrigir, onchange: function (e) { S.corrigir = e.target.checked; pintar(); } }), h('span', { class: 'switch' }), 'Corrigir') : null));
     wrap.appendChild(faixaDia(u, D, tf, tt));
