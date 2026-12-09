@@ -63,14 +63,15 @@
     return el;
   }
   /* Galinha branca de perfil, bico para a direita, estilo chapado (desenho próprio). Tudo branco; olho e linhas da asa só para dar forma */
-  var GALINHA = '<g transform="scale(.375)"><g fill="#fff">' +
-    '<path d="M10 16c3-1 8 6 14 10 6 3 13 2 17-2-1-4 0-9 3-12 3-3 9-3 12 1 2 3 2 7 0 10-2 3-3 7-3 11 0 10-7 17-17 18h-6c-8 0-14-4-17-9-2-2-1-4-3-6-2-3 0-5-2-8-2-4 1-7 0-10-.5-1.5.5-3 2-3z"/>' +
-    '<path d="M45 11c-2-3 0-6 2.5-4 .5-3.5 4.5-3.5 4.5 0 2.5-1.5 5.5.5 3.5 4z"/>' +
-    '<path d="M57.5 15l4.5 2.5-5 2z"/>' +
-    '<path d="M56 21c2.5 1 2.5 6-.5 6.5-2-1.5-1.5-5 .5-6.5z"/></g>' +
-    '<path d="M31 51v7.5h4.5M38 50v8.5h4.5" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>' +
-    '<path d="M22 33c6-3 14-3 20 0M23 34c0 7 7 12 17 10M27 37c3 4 8 5 13 3" fill="none" stroke="#BFC5D2" stroke-width="2.2" stroke-linecap="round"/>' +
-    '<circle cx="52.5" cy="15" r="1.7" fill="#1B1B1F"/></g>';
+  var GALINHA = '<g transform="scale(.24)"><g fill="#fff">' +
+    '<path d="M66 20C62 30 56 36 48 37 38 38 22 28 11 19 8 17 5 18 5 22L4 40c0 6 3 10 4 14 2 6 1 10 4 14 3 4 4 8 10 10 8 6 18 8 28 7 14-1 24-7 29-19 4-9 5-18 4-26-1-4 0-7 2-9L70 18z"/>' +
+    '<circle cx="77" cy="23" r="12"/>' +
+    '<path d="M66 17c-3-6 1-10 4-6 0-6 5-7 6-2 1.5-5.5 6.5-5 6 .5 3-2.5 7 1 4 5z"/>' +
+    '<path d="M87.5 21l8 3.5-8 3.5z"/>' +
+    '<path d="M82 30c4-2 9 0 8 6-1 5-6 5-7 1z"/></g>' +
+    '<path d="M45 85v9.5M41 95h7.5M56 85l.5 9.5M53 95h8.5" fill="none" stroke="#fff" stroke-width="3.4" stroke-linecap="round"/>' +
+    '<path d="M27 44c6-2 13-2 18 0M27 44c-1 12 7 22 21 22l16-2M33 52c4 6 13 8 23 6M37 59c4 3 10 4 16 2" fill="none" stroke="#BFC5D2" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>' +
+    '<circle cx="80.5" cy="20" r="1.8" fill="#1B1B1F"/></g>';
   function ic(nome, cls) {
     var ns = 'http://www.w3.org/2000/svg', s = document.createElementNS(ns, 'svg'), p = document.createElementNS(ns, 'path');
     s.setAttribute('viewBox', '0 0 24 24'); s.setAttribute('class', 'ic' + (cls ? ' ' + cls : '')); s.setAttribute('aria-hidden', 'true');
