@@ -189,9 +189,13 @@ button.estado { border: 0; font: inherit; font-size: 13px; font-weight: 500; cur
 .cab-dias .lupa-in { width: 20px; height: 20px; color: var(--azul); flex: none; }
 .busca-dia { flex: 1; min-width: 0; height: 40px; border: 0; border-bottom: 2px solid var(--azul); background: none; font: inherit; font-size: 16px; color: var(--on-surface); outline: none; padding: 0 4px; }
 .busca-dia::-webkit-search-cancel-button { display: none; }
-.cartao-dias .dias { position: relative; display: flex; justify-content: flex-start; gap: 2px; overflow-x: auto; scroll-snap-type: x proximity; padding: 0 0 2px; scrollbar-width: none; }
+.cartao-dias .dias { position: relative; display: flex; justify-content: flex-start; gap: 0; overflow-x: auto; scroll-snap-type: x mandatory; padding: 0 0 2px; scrollbar-width: none; }
 .cartao-dias .dias::-webkit-scrollbar { display: none; }
-.cartao-dias .dia { flex: 0 0 auto; min-width: 50px; width: auto; height: auto; border: 0; background: none; padding: 4px 2px; border-radius: 10px; display: flex; flex-direction: column; align-items: center; gap: 4px; color: var(--on-surface-v); scroll-snap-align: end; }
+.cartao-dias .dia { flex: 0 0 calc(100% / 7); min-width: 0; width: auto; height: auto; border: 0; background: none; padding: 4px 2px; border-radius: 10px; display: flex; flex-direction: column; align-items: center; gap: 4px; color: var(--on-surface-v); scroll-snap-align: start; }
+.cartao-dias .dias .rd { display: none; }
+.cartao-dias .dias.datas .rd { display: inline; }
+.cartao-dias .dias.datas .rs { display: none; }
+.cartao-dias .dia b { white-space: nowrap; }
 .cartao-dias .dica-busca { margin: 4px 8px 8px; font-size: 14px; color: var(--on-surface-v); }
 .cartao-dias .dia .bola { width: 34px; height: 34px; border-radius: 50%; border: 2px solid var(--azul); display: grid; place-items: center; font-size: 14px; font-weight: 500; color: var(--on-surface); line-height: 1; }
 .cartao-dias .dia .bola .ic { width: 20px; height: 20px; }

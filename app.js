@@ -542,12 +542,14 @@
   var refLinhaDias = null;
   function linhaDias(D, u) {
     var t = hoje(), ano = t.slice(0, 4), r = datasDoCartao(u);
-    var linha = h('div', { class: 'dias', role: 'tablist', onscroll: function () { ancorar(); } });
-    /* guarda a rolagem pelo dia que está no começo da faixa (não por pixels: a lista cresce quando chegam dias antigos) */
+    var linha = h('div', { class: 'dias' + (S.busca ? ' datas' : ''), role: 'tablist', onscroll: function () { ancorar(); } });
+    /* guarda a rolagem pelo primeiro dia que aparece inteiro (não por pixels: a lista cresce quando chegam dias antigos).
+       Parado no fim (últimos 7 dias) mostra o dia da semana; depois de deslizar, mostra a data */
     function ancorar() {
       var x = linha.scrollLeft, el = linha.firstElementChild;
-      while (el && el.offsetLeft + el.offsetWidth <= x) el = el.nextElementSibling;
-      if (el && el.dataset.dia) S.diasAncora = { chave: chave, dia: el.dataset.dia, dx: x - el.offsetLeft };
+      while (el && el.offsetLeft < x - 2) el = el.nextElementSibling;
+      if (el && el.dataset.dia) S.diasAncora = { chave: chave, dia: el.dataset.dia };
+      if (!S.busca) linha.classList.toggle('datas', x < linha.scrollWidth - linha.clientWidth - 4);
     }
     var chave = u.id + '|' + S.busca;
     if (r.erro) linha.appendChild(h('p', { class: 'dica-busca' }, 'Digite um dia da semana (quarta), uma data sem ano (05/09) ou com ano (05/09/26).'));
@@ -556,19 +558,23 @@
     r.lista.forEach(function (d) {
       var aberto = gest ? true : CL.janela(ctx(), u.id, 'diaria', d).fim >= lim;
       var ok = concluidoEm(u, d);
-      var rot = d === t ? 'Hoje' : CL.br(d).slice(0, 5) + (d.slice(0, 4) !== ano ? '/' + d.slice(2, 4) : '');
+      var rotData = d === t ? 'Hoje' : CL.br(d).slice(0, 5) + (d.slice(0, 4) !== ano ? '/' + d.slice(2, 4) : '');
+      var rotSemana = d === t ? 'Hoje' : DIAS[CL.weekday(d)];
       linha.appendChild(h('button', {
         class: 'dia' + (d === D ? ' sel' : '') + (ok ? ' ok' : '') + (aberto ? '' : ' fechado'), role: 'tab', 'aria-selected': d === D ? 'true' : 'false',
         'aria-label': CL.br(d) + (ok ? ', concluído' : ''), 'data-dia': d,
         onclick: function () { S.dia = d; S.diaAuto = d === hoje(); if (S.ficha !== '*') S.ficha = null; pintar(); }
-      }, h('span', { class: 'bola' }, ok ? ic('check') : null), h('b', null, rot)));
+      }, h('span', { class: 'bola' }, ok ? ic('check') : null), h('b', null, h('span', { class: 'rs' }, rotSemana), h('span', { class: 'rd' }, rotData))));
     });
     /* posição da rolagem: a que a pessoa deixou, ou o dia escolhido encostado à direita */
     requestAnimationFrame(function () {
       var an = S.diasAncora, el = an && an.chave === chave ? linha.querySelector('[data-dia="' + an.dia + '"]') : null;
-      if (el) { linha.scrollLeft = el.offsetLeft + an.dx; return; }
-      var sel = linha.querySelector('.dia.sel') || linha.lastElementChild;
-      if (sel) linha.scrollLeft = sel.offsetLeft + sel.offsetWidth - linha.clientWidth + 6;
+      if (el) linha.scrollLeft = el.offsetLeft;
+      else {
+        /* dia escolhido aparecendo; se possível, encostado à direita (fim da lista = os últimos 7 dias) */
+        var sel = linha.querySelector('.dia.sel'), w = (linha.firstElementChild || {}).offsetWidth || 1;
+        linha.scrollLeft = sel ? Math.max(0, sel.offsetLeft - 6 * w) : linha.scrollWidth;
+      }
       ancorar();
     });
     refLinhaDias = { el: linha, D: D, u: u };
