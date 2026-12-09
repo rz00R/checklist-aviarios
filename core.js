@@ -76,5 +76,10 @@ var Core = (function () {
     return get('cfg').then(function (cfg) { return post(cfg.api, { c: cfg.c, hist: h }); }).then(function (j) { return j.hist || []; });
   }
 
-  return { get: get, put: put, fila: fila, enfileirar: enfileirar, limpar: limpar, sincronizar: sincronizar, historico: historico };
+  /* Busca de dias concluídos (todo o histórico do núcleo). Servidor antigo não conhece: devolve null */
+  function dias(u) {
+    return get('cfg').then(function (cfg) { return post(cfg.api, { c: cfg.c, dias: { u: u } }); }).then(function (j) { return j.dias || null; });
+  }
+
+  return { dias: dias, get: get, put: put, fila: fila, enfileirar: enfileirar, limpar: limpar, sincronizar: sincronizar, historico: historico };
 })();

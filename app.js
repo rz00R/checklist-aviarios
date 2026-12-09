@@ -5,7 +5,7 @@
   var SEMANAL_PADRAO = '2026-12-16';
   var S = {
     cfg: null, boot: null, estado: {}, fila: {}, filaN: 0, recusados: [], ultimoContato: 0,
-    dia: null, diaAuto: true, progDia: {}, lotesAbertos: {}, navAlvo: null, dlgAberto: false, ignorarPop: false, unidade: null, aba: 'painel', corrigir: false,
+    dia: null, diaAuto: true, progDia: {}, busca: '', buscaAberta: false, diasServ: {}, hist: {}, histPedido: {}, lotesAbertos: {}, navAlvo: null, dlgAberto: false, ignorarPop: false, unidade: null, aba: 'painel', corrigir: false,
     sincronizando: false, erro: '', fechados: {}, abertos: {}, completos: {}, imp: { u: null, av: null, tipo: 'semana', data: null, lote: '', dados: null, carregando: false },
     instalar: null, renderPendente: false
   };
@@ -25,6 +25,7 @@
     semana: 'M9 11H7v2h2zm4 0h-2v2h2zm4 0h-2v2h2zm2-7h-1V2h-2v2H8V2H6v2H5c-1.11 0-2 .9-2 2v14a2 2 0 0 0 2 2h14c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2zm0 16H5V9h14z',
     ave: 'M12 3C8.5 3 5 9.33 5 13.5 5 17.64 8.13 21 12 21s7-3.36 7-7.5C19 9.33 15.5 3 12 3zm0 16c-2.76 0-5-2.47-5-5.5C7 10.4 9.87 5 12 5s5 5.4 5 8.5c0 3.03-2.24 5.5-5 5.5z',
     fogo: 'M19.48 12.35c-1.57-4.08-7.16-4.3-5.81-10.23.1-.44-.37-.78-.75-.55C9.29 3.71 6.68 8 8.87 13.62c.18.46-.36.89-.75.59-1.81-1.37-2-3.34-1.84-4.75.06-.52-.62-.77-.91-.34C4.69 10.16 4 11.84 4 14.37c.38 5.6 5.11 7.32 6.81 7.54 2.43.31 5.06-.14 6.95-1.87 2.08-1.93 2.84-5.01 1.72-7.69zm-9.28 5.03c1.44-.35 2.18-1.39 2.38-2.31.33-1.43-.96-2.83-.09-5.09.33 1.87 3.27 3.04 3.27 5.08.08 2.53-2.66 4.7-5.56 2.32z',
+    lupa: 'M15.5 14h-.79l-.28-.27A6.471 6.471 0 0 0 16 9.5 6.5 6.5 0 1 0 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z',
     ferramenta: 'M22.7 19l-9.1-9.1c.9-2.3.4-5-1.5-6.9-2-2-5-2.4-7.4-1.3L9 6 6 9 1.6 4.7C.4 7.1.9 10.1 2.9 12.1c1.9 1.9 4.6 2.4 6.9 1.5l9.1 9.1c.4.4 1 .4 1.4 0l2.3-2.3c.5-.4.5-1.1.1-1.4z',
     caminhao: 'M20 8h-3V4H3c-1.1 0-2 .9-2 2v11h2c0 1.66 1.34 3 3 3s3-1.34 3-3h6c0 1.66 1.34 3 3 3s3-1.34 3-3h2v-5l-3-4zM6 18.5c-.83 0-1.5-.67-1.5-1.5s.67-1.5 1.5-1.5 1.5.67 1.5 1.5-.67 1.5-1.5 1.5zm13.5-9 1.96 2.5H17V9.5h2.5zm-1.5 9c-.83 0-1.5-.67-1.5-1.5s.67-1.5 1.5-1.5 1.5.67 1.5 1.5-.67 1.5-1.5 1.5z',
     agua: 'M12 2c-5.33 4.55-8 8.48-8 11.8 0 4.98 3.8 8.2 8 8.2s8-3.22 8-8.2c0-3.32-2.67-7.25-8-11.8z',
@@ -104,7 +105,7 @@
   function val(u, f, r, i) {
     var k = CL.chave(u, f, r, i), p = S.fila[k];
     if (p) return { v: p.v, t: p.t, pend: true, por: S.boot && S.boot.nome };
-    return S.estado[k] || null;
+    return S.estado[k] || S.hist[k] || null;   // S.hist: dias antigos buscados no servidor
   }
   function editavel(u, f, r) {
     if (gestor()) return admin() && S.corrigir;
@@ -475,22 +476,122 @@
     return h('div', { class: 'av' }, h('small', null, (av.nome || '—') + (lote ? ' · Lote ' + lote : '')), grande, sub ? h('small', { class: 'aloj' }, sub) : null);
   }
 
-  /* Cartão "Dias concluídos": últimos 7 dias; check = dia concluído; toque escolhe o dia */
-  function cartaoDias(D, u) {
-    var t = hoje(), linha = h('div', { class: 'dias', role: 'tablist' });
-    for (var k = 6; k >= 0; k--) {
-      (function (d) {
-        var aberto = gestor() ? true : CL.janela(ctx(), S.unidade, 'diaria', d).fim >= agoraCerta();
-        var a = val(u.id, 'assinatura', d, 'ok'), ok = a && CL.marcado(a.v);
-        var rot = d === t ? 'Hoje' : DIAS[CL.weekday(d)];
-        linha.appendChild(h('button', {
-          class: 'dia' + (d === D ? ' sel' : '') + (ok ? ' ok' : '') + (aberto ? '' : ' fechado'), role: 'tab', 'aria-selected': d === D ? 'true' : 'false',
-          'aria-label': CL.br(d) + (ok ? ', concluído' : ''),
-          onclick: function () { S.dia = d; S.diaAuto = d === hoje(); if (S.ficha !== '*') S.ficha = null; pintar(); }
-        }, h('span', { class: 'bola' }, ok ? ic('check') : null), h('b', null, rot)));
-      })(CL.addDays(t, -k));
+  /* Cartão "Dias concluídos": rola para o lado para ver dias passados; lupa busca por dia da semana ou data */
+  var JANELA_LOCAL = 45;   // dias que o celular já tem guardados; mais antigos são buscados no servidor
+  function semAcento(s) { return String(s).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').trim(); }
+  function filtroBusca(q) {
+    q = semAcento(q).replace(/-?feira/, '').trim();
+    if (!q) return null;
+    var sem = { seg: 0, ter: 1, qua: 2, qui: 3, sex: 4, sab: 5, dom: 6 }, m;
+    if (q === 'hoje') return { exata: hoje() };
+    if (q === 'ontem') return { exata: CL.addDays(hoje(), -1) };
+    if ((m = q.match(/^(seg|ter|qua|qui|sex|sab|dom)[a-z]*$/))) return { semana: sem[m[1]] };
+    if ((m = q.match(/^(\d{1,2})\s*[\/\-.]\s*(\d{1,2})$/))) return { dm: ('0' + m[2]).slice(-2) + '-' + ('0' + m[1]).slice(-2) };
+    if ((m = q.match(/^(\d{1,2})\s*[\/\-.]\s*(\d{1,2})\s*[\/\-.]\s*(\d{2}|\d{4})$/))) {
+      var ano = m[3].length === 2 ? '20' + m[3] : m[3];
+      return { exata: ano + '-' + ('0' + m[2]).slice(-2) + '-' + ('0' + m[1]).slice(-2) };
     }
-    return h('div', { class: 'cartao-dias' }, h('h3', null, 'Dias concluídos'), linha);
+    return { invalida: true };
+  }
+  function infoDias(u) { return S.diasServ[u.id] || null; }
+  function pedirDias(u, forcar) {
+    var x = S.diasServ[u.id];
+    if (!navigator.onLine || (x && (x.carregando || (!forcar && Date.now() - x.quando < 5 * 60e3)))) return;
+    S.diasServ[u.id] = Object.assign({}, x || {}, { carregando: true, quando: Date.now() });
+    Core.dias(u.id).then(function (r) {
+      if (!r) { S.diasServ[u.id] = { quando: Date.now() + 86400e3, semServidor: true }; return; }   // servidor ainda na versão anterior
+      var conc = {}; (r.concluidos || []).forEach(function (c) { conc[c[0]] = { por: c[1], t: c[2] }; });
+      S.diasServ[u.id] = { quando: Date.now(), inicio: r.inicio, conc: conc };
+      redesenharDias();
+    }).catch(function () { S.diasServ[u.id] = Object.assign({}, x || {}, { carregando: false, quando: 0 }); });
+  }
+  /* Dia mais antigo do que o celular guarda: busca as marcações daquele dia no servidor (só para ver) */
+  function pedirDiaAntigo(u, D) {
+    var ch = u.id + '|' + D;
+    if (CL.diffDays(hoje(), D) < JANELA_LOCAL || S.histPedido[ch] || !navigator.onLine) return;
+    S.histPedido[ch] = 1;
+    var q = { u: u.id, de: D, ate: D, refs: [CL.mondayOf(D)], prefixos: [] };
+    aviariosDe(u).forEach(function (av) {
+      var fs = CL.fases(S.boot.lotes, av.id, D);
+      ['alojado', 'forno', 'preparacao', 'apanha'].forEach(function (k) { if (fs[k]) { q.refs.push(fs[k].lote); q.prefixos.push(fs[k].lote + '#'); } });
+    });
+    Core.historico(q).then(function (linhas) {
+      linhas.forEach(function (x) { CL.juntar(S.hist, x[0], { v: x[1], t: x[2], s: x[3], por: x[4], rc: x[5] }); });
+      pintar();
+    }).catch(function () { S.histPedido[ch] = 0; });
+  }
+  function concluidoEm(u, d) {
+    var a = val(u.id, 'assinatura', d, 'ok');
+    if (a) return CL.marcado(a.v);
+    var x = infoDias(u); return !!(x && x.conc && x.conc[d]);
+  }
+  function datasDoCartao(u) {
+    var t = hoje(), x = infoDias(u), ini = CL.addDays(t, -(JANELA_LOCAL - 1));
+    if (x && x.inicio && x.inicio < ini) ini = x.inicio;
+    if (CL.diffDays(t, ini) > 730) ini = CL.addDays(t, -730);
+    var f = filtroBusca(S.busca), out = [];
+    if (f && f.invalida) return { erro: true, lista: [] };
+    if (f && f.exata) return { lista: f.exata <= t ? [f.exata] : [] };
+    for (var d = ini; d <= t; d = CL.addDays(d, 1)) {
+      if (f && f.semana !== undefined && CL.weekday(d) !== f.semana) continue;
+      if (f && f.dm && d.slice(5) !== f.dm) continue;
+      out.push(d);
+    }
+    return { lista: out };
+  }
+  var refLinhaDias = null;
+  function linhaDias(D, u) {
+    var t = hoje(), ano = t.slice(0, 4), r = datasDoCartao(u);
+    var linha = h('div', { class: 'dias', role: 'tablist', onscroll: function () { ancorar(); } });
+    /* guarda a rolagem pelo dia que está no começo da faixa (não por pixels: a lista cresce quando chegam dias antigos) */
+    function ancorar() {
+      var x = linha.scrollLeft, el = linha.firstElementChild;
+      while (el && el.offsetLeft + el.offsetWidth <= x) el = el.nextElementSibling;
+      if (el && el.dataset.dia) S.diasAncora = { chave: chave, dia: el.dataset.dia, dx: x - el.offsetLeft };
+    }
+    var chave = u.id + '|' + S.busca;
+    if (r.erro) linha.appendChild(h('p', { class: 'dica-busca' }, 'Digite um dia da semana (quarta), uma data sem ano (05/09) ou com ano (05/09/26).'));
+    else if (!r.lista.length) linha.appendChild(h('p', { class: 'dica-busca' }, 'Nenhum dia encontrado.'));
+    var gest = gestor(), lim = agoraCerta();
+    r.lista.forEach(function (d) {
+      var aberto = gest ? true : CL.janela(ctx(), u.id, 'diaria', d).fim >= lim;
+      var ok = concluidoEm(u, d);
+      var rot = d === t ? 'Hoje' : CL.br(d).slice(0, 5) + (d.slice(0, 4) !== ano ? '/' + d.slice(2, 4) : '');
+      linha.appendChild(h('button', {
+        class: 'dia' + (d === D ? ' sel' : '') + (ok ? ' ok' : '') + (aberto ? '' : ' fechado'), role: 'tab', 'aria-selected': d === D ? 'true' : 'false',
+        'aria-label': CL.br(d) + (ok ? ', concluído' : ''), 'data-dia': d,
+        onclick: function () { S.dia = d; S.diaAuto = d === hoje(); if (S.ficha !== '*') S.ficha = null; pintar(); }
+      }, h('span', { class: 'bola' }, ok ? ic('check') : null), h('b', null, rot)));
+    });
+    /* posição da rolagem: a que a pessoa deixou, ou o dia escolhido encostado à direita */
+    requestAnimationFrame(function () {
+      var an = S.diasAncora, el = an && an.chave === chave ? linha.querySelector('[data-dia="' + an.dia + '"]') : null;
+      if (el) { linha.scrollLeft = el.offsetLeft + an.dx; return; }
+      var sel = linha.querySelector('.dia.sel') || linha.lastElementChild;
+      if (sel) linha.scrollLeft = sel.offsetLeft + sel.offsetWidth - linha.clientWidth + 6;
+      ancorar();
+    });
+    refLinhaDias = { el: linha, D: D, u: u };
+    return linha;
+  }
+  function redesenharDias() {
+    if (!refLinhaDias || !document.body.contains(refLinhaDias.el)) return;
+    var velho = refLinhaDias.el, novo = linhaDias(refLinhaDias.D, refLinhaDias.u);
+    if (velho.parentNode) velho.parentNode.replaceChild(novo, velho);
+  }
+  function cartaoDias(D, u) {
+    pedirDias(u, false);
+    pedirDiaAntigo(u, D);
+    var cab;
+    if (S.buscaAberta) {
+      var inp = h('input', { type: 'search', class: 'busca-dia', placeholder: 'quarta, 05/09 ou 05/09/26', value: S.busca, enterkeyhint: 'search', 'aria-label': 'Buscar dia',
+        oninput: function (e) { S.busca = e.target.value; redesenharDias(); } });
+      cab = h('div', { class: 'cab-dias' }, ic('lupa', 'lupa-in'), inp,
+        h('button', { class: 'lupa', type: 'button', 'aria-label': 'Fechar busca', onclick: function () { S.buscaAberta = false; S.busca = ''; S.diasAncora = null; pintar(); } }, ic('fechar')));
+      setTimeout(function () { if (document.activeElement !== inp && !S.busca) inp.focus(); }, 30);
+    } else cab = h('div', { class: 'cab-dias' }, h('h3', null, 'Dias concluídos'),
+      h('button', { class: 'lupa', type: 'button', 'aria-label': 'Buscar um dia', onclick: function () { S.buscaAberta = true; pedirDias(u, true); pintar(); } }, ic('lupa')));
+    return h('div', { class: 'cartao-dias' }, cab, linhaDias(D, u));
   }
 
   /* Fichas diárias: cada item marca por aviário (toque no texto = os dois) */

@@ -181,9 +181,18 @@ button.estado { border: 0; font: inherit; font-size: 13px; font-weight: 500; cur
 .heroi-bloco.volta p { margin: 2px 0 0; font-size: 14px; opacity: .75; }
 .heroi-bloco .voltar { background: none; border: 0; color: #fff; display: inline-flex; align-items: center; gap: 4px; font-size: 14px; padding: 6px 0; opacity: .9; cursor: pointer; }
 .cartao-dias { position: relative; margin: -62px 0 14px; background: var(--card); border-radius: 10px; padding: 16px 12px 12px; box-shadow: var(--sombra2); }
-.cartao-dias h3 { margin: 0 8px 14px; font-size: 16px; font-weight: 500; }
-.cartao-dias .dias { display: flex; justify-content: space-between; gap: 2px; overflow: visible; padding: 0; }
-.cartao-dias .dia { flex: 1; width: auto; height: auto; border: 0; background: none; padding: 4px 0; border-radius: 10px; display: flex; flex-direction: column; align-items: center; gap: 4px; color: var(--on-surface-v); }
+.cab-dias { display: flex; align-items: center; gap: 8px; margin: -6px 0 8px 8px; min-height: 40px; }
+.cab-dias h3 { flex: 1; margin: 0; font-size: 16px; font-weight: 500; }
+.cab-dias .lupa { width: 40px; height: 40px; border: 0; border-radius: 50%; background: none; color: var(--azul); display: grid; place-items: center; cursor: pointer; flex: none; padding: 0; }
+.cab-dias .lupa:active { background: var(--primary-c); }
+.cab-dias .lupa .ic { width: 26px; height: 26px; }
+.cab-dias .lupa-in { width: 20px; height: 20px; color: var(--azul); flex: none; }
+.busca-dia { flex: 1; min-width: 0; height: 40px; border: 0; border-bottom: 2px solid var(--azul); background: none; font: inherit; font-size: 16px; color: var(--on-surface); outline: none; padding: 0 4px; }
+.busca-dia::-webkit-search-cancel-button { display: none; }
+.cartao-dias .dias { position: relative; display: flex; justify-content: flex-start; gap: 2px; overflow-x: auto; scroll-snap-type: x proximity; padding: 0 0 2px; scrollbar-width: none; }
+.cartao-dias .dias::-webkit-scrollbar { display: none; }
+.cartao-dias .dia { flex: 0 0 auto; min-width: 50px; width: auto; height: auto; border: 0; background: none; padding: 4px 2px; border-radius: 10px; display: flex; flex-direction: column; align-items: center; gap: 4px; color: var(--on-surface-v); scroll-snap-align: end; }
+.cartao-dias .dica-busca { margin: 4px 8px 8px; font-size: 14px; color: var(--on-surface-v); }
 .cartao-dias .dia .bola { width: 34px; height: 34px; border-radius: 50%; border: 2px solid var(--azul); display: grid; place-items: center; font-size: 14px; font-weight: 500; color: var(--on-surface); line-height: 1; }
 .cartao-dias .dia .bola .ic { width: 20px; height: 20px; }
 .cartao-dias .dia.ok .bola { background: var(--azul); color: #fff; }
