@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" id="cor-tema" content="#F3F5F9">
 <script>
-window.VERSAO_PAGINA = 'v44';   /* tem que ser igual à VERSAO do app.js e ao CACHE do sw.js */
+window.VERSAO_PAGINA = 'v45';   /* tem que ser igual à VERSAO do app.js e ao CACHE do sw.js */
 /* Modo noite: segue o celular até a pessoa escolher no botão; a escolha fica salva neste aparelho */
 (function () {
   var escolha = null; try { escolha = localStorage.getItem('tema'); } catch (e) {}
@@ -273,9 +273,9 @@ details.card > summary .barra { grid-column: 1 / -1; }
 .cb.on, .cb.meio { background: var(--primary); border-color: var(--primary); }
 .cb.on .ic, .cb.meio .ic { opacity: 1; }
 /* não se aplica hoje: símbolo ⛔ em azul, sem o quadrado */
-.cb.na, .item input:checked + .cb.na { background: var(--azul); border-color: var(--azul); border-radius: 50%; }
-.cb.na .ic, .item input:checked + .cb.na .ic { opacity: 1; color: #fff; }
-.pav.na .ic { color: var(--azul); }
+.cb.na, .item input:checked + .cb.na { background: var(--primary); border-color: var(--primary); border-radius: 50%; }
+.cb.na .ic, .item input:checked + .cb.na .ic { opacity: 1; color: var(--on-primary); }
+.pav.na .ic { color: var(--primary); }
 .item.dup { cursor: default; }
 .item.dup .rot { display: block; cursor: pointer; }
 .item.dup.bloq .rot { cursor: default; }
