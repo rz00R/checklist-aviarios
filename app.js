@@ -5,7 +5,7 @@
   var SEMANAL_PADRAO = '2026-12-16';
   var S = {
     cfg: null, boot: null, estado: {}, fila: {}, filaN: 0, recusados: [], ultimoContato: 0,
-    dia: null, diaAuto: true, unidade: null, aba: 'painel', corrigir: false,
+    dia: null, diaAuto: true, progDia: {}, unidade: null, aba: 'painel', corrigir: false,
     sincronizando: false, erro: '', fechados: {}, abertos: {}, completos: {}, imp: { u: null, av: null, tipo: 'semana', data: null, lote: '', dados: null, carregando: false },
     instalar: null, renderPendente: false
   };
@@ -328,6 +328,11 @@
     if (loteRacao) add(cartaoRacao(u, loteRacao, D));
     var tf = 0, tt = 0;
     cards.forEach(function (c) { if (c.dataset.t) { tf += +c.dataset.f; tt += +c.dataset.t; } });
+    /* quando a última marcação deixa o dia em 100%, o dia é concluído sozinho */
+    var chDia = u.id + '|' + D, antes = S.progDia[chDia], agora = tt ? tf / tt : 0, asn = val(u.id, 'assinatura', D, 'ok');
+    S.progDia[chDia] = agora;
+    if (tt && agora === 1 && antes !== undefined && antes < 1 && !(asn && CL.marcado(asn.v)) && podeConcluir(u, D))
+      setTimeout(function () { marcar(u.id, 'assinatura', D, 'ok', 1); }, 0);
 
     /* uma ficha aberta em tela própria */
     if (S.ficha && S.ficha !== '*') {
@@ -373,8 +378,8 @@
 
   /* Bloco (atalho) de uma ficha na tela inicial */
   function bloco(c) {
-    var m = c._m, p = m.p, completo = p && p.t && p.f === p.t;
-    var linha = p && p.t ? p.f + ' de ' + p.t : (m.textoNum || (m.ficha === 'racao' ? 'Registrar entrega' : m.sub || ''));
+    var m = c._m, p = m.p, completo = m.feito || (p && p.t && p.f === p.t);
+    var linha = m.linha || (p && p.t ? p.f + ' de ' + p.t : (m.textoNum || (m.ficha === 'racao' ? 'Registrar entrega' : m.sub || '')));
     return h('button', { class: 'bloco' + (completo ? ' feito' : '') + ' ficha-' + m.ficha, 'data-id': c.dataset.id, onclick: function () { S.ficha = c.dataset.id; pintar(); window.scrollTo(0, 0); } },
       h('span', { class: 'circ' }, ic(completo ? 'check' : ICONE_FICHA[m.ficha] || 'nota')),
       h('span', { class: 'tx' }, h('b', { class: 'tt' }, m.titulo), h('small', null, linha)));
@@ -395,15 +400,17 @@
   }
 
   /* Faixa azul: andamento do dia e botão de concluir */
+  function podeConcluir(u, D) { return (gestor() ? admin() && S.corrigir : true) && editavel(u.id, 'assinatura', D); }
+
   function faixaDia(u, D, tf, tt) {
-    var v = val(u.id, 'assinatura', D, 'ok'), feito = v && CL.marcado(v.v), pode = !gestor() && editavel(u.id, 'assinatura', D), acao = null, tit;
+    var v = val(u.id, 'assinatura', D, 'ok'), feito = v && CL.marcado(v.v), pode = podeConcluir(u, D), acao = null, tit;
     if (feito) {
       tit = v.pend ? 'Concluído · aguardando envio' : 'Dia concluído' + (gestor() && v.por ? ' por ' + primeiroNome(v.por) : '') + ' às ' + hora(v.t);
       if (pode) acao = h('button', { class: 'acao', onclick: function () {
         dialogo('Desfazer a conclusão?', 'O dia ' + CL.br(D) + ' volta a ficar em aberto.', null, 'Desfazer', function () { marcar(u.id, 'assinatura', D, 'ok', 0); });
       } }, 'Desfazer');
     } else {
-      tit = gestor() ? 'Dia ainda não concluído' : pode ? 'Falta concluir o dia' : 'Prazo encerrado — dia não concluído';
+      tit = pode ? 'Falta concluir o dia' : gestor() ? 'Dia ainda não concluído' : 'Prazo encerrado — dia não concluído';
       if (pode) acao = h('button', { class: 'acao', onclick: function () {
         var p = progressoDuplo(u, 'diaria', D);
         dialogo('Concluir o dia ' + CL.br(D).slice(0, 5) + '?', p.f < p.t ? 'Ainda faltam ' + (p.t - p.f) + ' item(ns) na ficha diária. Concluir mesmo assim?' : 'Isso registra que você terminou as fichas de hoje.', null, 'Concluir', function () { marcar(u.id, 'assinatura', D, 'ok', 1); });
@@ -595,13 +602,14 @@
   }
 
   function cartaoRacao(u, lote, D) {
-    var refs = entregasDo(u.id, lote), corpo = [], itens = itensDa('racao'), aberta = false;
+    var refs = entregasDo(u.id, lote), corpo = [], itens = itensDa('racao'), aberta = false, nConc = 0;
     var campoData = (itens.filter(function (x) { return x.tipo === 'data'; })[0] || {}).id;
     var podeCriar = !gestor() || (admin() && S.corrigir);
     if (!refs.length) corpo.push(h('p', { class: 'dica' }, 'Nenhuma entrega registrada neste lote. Preencha na hora da descarga.'));
     refs.forEach(function (ref, n) {
       var pode = editavel(u.id, 'racao', ref), dt = val(u.id, 'racao', ref, campoData), p = progresso(u.id, 'racao', ref);
       var fim = val(u.id, 'assinatura', ref, 'ok'), concluida = fim && CL.marcado(fim.v);
+      if (concluida) nConc++;
       if (!concluida && pode && S.versaoServidor >= 2) aberta = true;
       var bloco = h('details', { class: 'entrega', open: !concluida && pode && !S.fechados['ent' + ref] },
         h('summary', null, h('span', null, 'Entrega ' + (n + 1) + (dt && dt.v ? ' · ' + CL.br(dt.v).slice(0, 5) : '')),
@@ -625,7 +633,11 @@
     if (podeCriar && !aberta) corpo.push(h('div', { class: 'acoes' }, h('button', {
       class: 'btn tonal', onclick: function () { if (campoData) marcar(u.id, 'racao', lote + '#' + Date.now().toString(36), campoData, D); }
     }, ic('mais'), 'Registrar entrega de ração')));
-    return cartao('racao@' + lote + '@' + u.id, 'Recebimento de ração', 'Lote ' + lote, null, true, corpo, u, 'racao', lote, refs.length ? refs.length + (refs.length > 1 ? ' entregas' : ' entrega') : '');
+    var det = cartao('racao@' + lote + '@' + u.id, 'Recebimento de ração', 'Lote ' + lote, null, true, corpo, u, 'racao', lote, refs.length ? refs.length + (refs.length > 1 ? ' entregas' : ' entrega') : '');
+    if (refs.length && nConc === refs.length) det._m.feito = true;   // só entregas concluídas: bloco fica verde
+    else if (refs.length && nConc) det._m.linha = nConc + ' de ' + refs.length + ' entregas concluídas';
+    else if (refs.length) det._m.linha = 'Entrega em aberto';
+    return det;
   }
 
   /* ---------- painel ---------- */
