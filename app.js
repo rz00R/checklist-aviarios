@@ -1,6 +1,7 @@
 /* Checklist dos Aviários — app do celular (Material Design 3) */
 (function () {
   'use strict';
+  var VERSAO = 'v37';   // igual a window.VERSAO_PAGINA (index.html) e ao CACHE do sw.js
   var DIAS = ['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom'];
   var SEMANAL_PADRAO = '2026-12-16';
   var S = {
@@ -1108,6 +1109,12 @@
   }
 
   async function iniciar() {
+    /* página (index.html) e programa (app.js) de versões diferentes — acontece logo depois de publicar, enquanto o
+       GitHub ainda entrega cópia antiga de um dos arquivos: recarrega uma vez para pegar os dois novos */
+    if (window.VERSAO_PAGINA !== VERSAO && navigator.onLine) {
+      var tent = Number(sessionStorage.getItem('recarregouVersao') || 0);
+      if (tent < 2) { sessionStorage.setItem('recarregouVersao', tent + 1); setTimeout(function () { location.reload(); }, tent ? 4000 : 300); return; }
+    } else sessionStorage.removeItem('recarregouVersao');
     var hs = new URLSearchParams(location.hash.slice(1));
     if (hs.get('c')) {
       history.replaceState(null, '', location.pathname);
