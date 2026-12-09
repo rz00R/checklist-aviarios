@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="theme-color" id="cor-tema" content="#F9FAEF">
+<meta name="theme-color" id="cor-tema" content="#F9F9FF">
 <script>
 /* Modo noite: segue o celular até a pessoa escolher no botão; a escolha fica salva neste aparelho */
 (function () {
@@ -12,7 +12,7 @@
   function aplicar() {
     var escuro = escolha ? escolha === 'escuro' : !!(mq && mq.matches);
     document.documentElement.setAttribute('data-tema', escuro ? 'escuro' : 'claro');
-    var m = document.getElementById('cor-tema'); if (m) m.setAttribute('content', escuro ? '#12140E' : '#F9FAEF');
+    var m = document.getElementById('cor-tema'); if (m) m.setAttribute('content', escuro ? '#111318' : '#F9F9FF');
     var b = document.getElementById('tema');
     if (b) { b.setAttribute('aria-pressed', escuro ? 'true' : 'false'); b.title = escuro ? 'Modo noite ligado — tocar para modo dia' : 'Modo dia — tocar para ligar o modo noite'; }
   }
@@ -31,28 +31,28 @@
 <link rel="icon" href="icone-192.png">
 <link rel="apple-touch-icon" href="icone-192.png">
 <style>
-/* Material Design 3 — verde-oliva (#4C662B). A versão de imprimir continua no marrom das fichas. */
+/* Material Design 3 — azul-marinho (#3A5F94). A versão de imprimir continua no marrom das fichas. */
 :root {
   color-scheme: light;
-  --primary: #4C662B; --on-primary: #fff; --primary-c: #CDEDA3; --on-primary-c: #102000;
-  --secondary: #586249; --secondary-c: #DCE7C8; --on-secondary-c: #151E0B;
+  --primary: #3A5F94; --on-primary: #fff; --primary-c: #D6E3FF; --on-primary-c: #001B3E;
+  --secondary: #565F71; --secondary-c: #DAE2F9; --on-secondary-c: #131C2B;
   --success: #2E6B34; --success-c: #C3EFBF; --on-success-c: #00210A;
   --warn: #8A5100; --warn-c: #FFDDB8; --on-warn-c: #2C1600;
   --error: #BA1A1A; --error-c: #FFDAD6; --on-error-c: #410002;
-  --surface: #F9FAEF; --surface-low: #F3F4E9; --surface-c: #EEEFE3; --surface-high: #E8E9DE; --surface-highest: #E2E3D8;
-  --card: #FFFFFF; --on-surface: #1A1C16; --on-surface-v: #44483D; --outline: #75796C; --outline-v: #C5C8BA;
-  --sombra: 0 1px 2px rgba(30, 40, 20, .12), 0 1px 3px 1px rgba(30, 40, 20, .08);
-  --sombra2: 0 2px 6px 2px rgba(30, 40, 20, .12), 0 1px 2px rgba(30, 40, 20, .2);
+  --surface: #F9F9FF; --surface-low: #F3F3FA; --surface-c: #EDEDF4; --surface-high: #E7E8EE; --surface-highest: #E2E2E9;
+  --card: #FFFFFF; --on-surface: #191C20; --on-surface-v: #44474E; --outline: #74777F; --outline-v: #C4C6D0;
+  --sombra: 0 1px 2px rgba(20, 30, 50, .12), 0 1px 3px 1px rgba(20, 30, 50, .08);
+  --sombra2: 0 2px 6px 2px rgba(20, 30, 50, .12), 0 1px 2px rgba(20, 30, 50, .2);
 }
 :root[data-tema="escuro"] {
   color-scheme: dark;
-  --primary: #B1D18A; --on-primary: #1F3701; --primary-c: #354E16; --on-primary-c: #CDEDA3;
-  --secondary: #BFCBAD; --secondary-c: #404A33; --on-secondary-c: #DCE7C8;
+  --primary: #A8C8FF; --on-primary: #05305F; --primary-c: #224777; --on-primary-c: #D6E3FF;
+  --secondary: #BEC6DC; --secondary-c: #3E4759; --on-secondary-c: #DAE2F9;
   --success: #A8D3A5; --success-c: #15521F; --on-success-c: #C3EFBF;
   --warn: #FFB95F; --warn-c: #693C00; --on-warn-c: #FFDDB8;
   --error: #FFB4AB; --error-c: #93000A; --on-error-c: #FFDAD6;
-  --surface: #12140E; --surface-low: #1A1C16; --surface-c: #1E201A; --surface-high: #282B24; --surface-highest: #33362E;
-  --card: #1E201A; --on-surface: #E2E3D8; --on-surface-v: #C5C8BA; --outline: #8F9285; --outline-v: #44483D;
+  --surface: #111318; --surface-low: #191C20; --surface-c: #1D2024; --surface-high: #282A2F; --surface-highest: #33353A;
+  --card: #1D2024; --on-surface: #E2E2E9; --on-surface-v: #C4C6D0; --outline: #8E9099; --outline-v: #44474E;
   --sombra: 0 1px 3px rgba(0, 0, 0, .5); --sombra2: 0 2px 8px rgba(0, 0, 0, .6);
 }
 .btn-tema { width: 40px; height: 40px; border: 0; border-radius: 50%; background: transparent; color: var(--on-surface-v); display: grid; place-items: center; cursor: pointer; flex: none; padding: 0; transition: background .15s; }
