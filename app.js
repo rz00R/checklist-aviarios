@@ -1,7 +1,7 @@
 /* Checklist dos Aviários — app do celular (Material Design 3) */
 (function () {
   'use strict';
-  var VERSAO = 'v40';   // igual a window.VERSAO_PAGINA (index.html) e ao CACHE do sw.js
+  var VERSAO = 'v41';   // igual a window.VERSAO_PAGINA (index.html) e ao CACHE do sw.js
   var DIAS = ['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom'];
   var SEMANAL_PADRAO = '2026-12-16';
   var S = {
@@ -522,6 +522,15 @@
       pintar();
     }).catch(function () { S.histPedido[ch] = 0; });
   }
+  /* primeiro dia com registro deste núcleo (planilha, se já buscou; senão o que o celular tem) */
+  function inicioDoUso(u) {
+    var x = infoDias(u), ini = x && x.inicio ? x.inicio : '';
+    Object.keys(S.estado).forEach(function (k) {
+      var p = k.split('|'); if (p[0].split(':')[0] !== u.id || !/^\d{4}-\d{2}-\d{2}$/.test(p[2])) return;
+      if (!ini || p[2] < ini) ini = p[2];
+    });
+    return ini;
+  }
   function concluidoEm(u, d) {
     var a = val(u.id, 'assinatura', d, 'ok');
     if (a) return CL.marcado(a.v);
@@ -556,17 +565,19 @@
     var chave = u.id + '|' + S.busca;
     if (r.erro) linha.appendChild(h('p', { class: 'dica-busca' }, 'Digite um dia da semana (quarta), uma data sem ano (05/09) ou com ano (05/09/26).'));
     else if (!r.lista.length) linha.appendChild(h('p', { class: 'dica-busca' }, 'Nenhum dia encontrado.'));
-    var lim = agoraCerta();
+    var lim = agoraCerta(), inicioUso = inicioDoUso(u);
     r.lista.forEach(function (d) {
       var aberto = true;   // todos no mesmo azul
       var ok = concluidoEm(u, d);
+      /* X vermelho: prazo de 24 h acabou e o dia não foi concluído (só a partir do primeiro dia de uso do app) */
+      var perdido = !ok && inicioUso && d >= inicioUso && CL.janela(ctx(), u.id, 'assinatura', d).fim < lim;
       var rotData = d === t ? 'Hoje' : CL.br(d).slice(0, 5) + (d.slice(0, 4) !== ano ? '/' + d.slice(2, 4) : '');
       var rotSemana = d === t ? 'Hoje' : DIAS[CL.weekday(d)];
       linha.appendChild(h('button', {
-        class: 'dia' + (d === D ? ' sel' : '') + (ok ? ' ok' : '') + (aberto ? '' : ' fechado'), role: 'tab', 'aria-selected': d === D ? 'true' : 'false',
-        'aria-label': CL.br(d) + (ok ? ', concluído' : ''), 'data-dia': d,
+        class: 'dia' + (d === D ? ' sel' : '') + (ok ? ' ok' : '') + (perdido ? ' perdido' : '') + (aberto ? '' : ' fechado'), role: 'tab', 'aria-selected': d === D ? 'true' : 'false',
+        'aria-label': CL.br(d) + (ok ? ', concluído' : perdido ? ', não concluído' : ''), 'data-dia': d,
         onclick: function () { S.dia = d; S.diaAuto = d === hoje(); if (S.ficha !== '*') S.ficha = null; pintar(); }
-      }, h('span', { class: 'bola' }, ok ? ic('check') : null), h('b', null, h('span', { class: 'rs' }, rotSemana), h('span', { class: 'rd' }, rotData))));
+      }, h('span', { class: 'bola' }, ok ? ic('check') : perdido ? ic('fechar') : null), h('b', null, h('span', { class: 'rs' }, rotSemana), h('span', { class: 'rd' }, rotData))));
     });
     /* posição da rolagem: a que a pessoa deixou, ou o dia escolhido encostado à direita */
     requestAnimationFrame(function () {
