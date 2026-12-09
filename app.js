@@ -208,7 +208,7 @@
     if (!navigator.onLine) { cls += ' off'; icone = 'nuvemOff'; txt = S.filaN ? S.filaN + ' no celular' : 'Sem internet'; }
     else if (S.sincronizando) { cls += ' gira'; icone = 'sync'; txt = S.filaN ? 'Enviando ' + S.filaN : 'Atualizando'; }
     else if (S.filaN) { cls += ' off'; icone = 'sync'; txt = S.filaN + ' a enviar'; }
-    else txt = S.ultimoContato ? 'Enviado ' + hora(S.ultimoContato) : 'Enviado';
+    else txt = S.ultimoContato ? 'Salvo ' + hora(S.ultimoContato) : 'Salvo';
     el.appendChild(h('span', { class: cls, title: 'Situação do envio' }, ic(icone, 'p'), txt));
   }
 
