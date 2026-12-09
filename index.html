@@ -221,6 +221,14 @@ button.estado { border: 0; font: inherit; font-size: 13px; font-weight: 500; cur
 .ir-prox .btn { height: 48px; font-size: 15px; gap: 6px; }
 .ir-prox .btn, .conf .btn { border-radius: 0; box-shadow: none; background: none; }
 .tela-dia .card { margin: 10px 0; }
+.lote-card > summary { list-style: none; display: flex; align-items: center; gap: 12px; cursor: pointer; margin: -4px 0; padding: 4px 0; }
+.lote-card > summary::-webkit-details-marker { display: none; }
+.lote-card > summary .tl { flex: 1; }
+.lote-card > summary b { display: block; font-size: 18px; font-weight: 600; }
+.lote-card > summary small { display: block; font-size: 14px; color: var(--on-surface-v); margin-top: 2px; }
+.lote-card > summary .seta { transition: transform .2s; color: var(--on-surface-v); }
+.lote-card[open] > summary { margin-bottom: 10px; }
+.lote-card[open] > summary .seta { transform: rotate(180deg); }
 .rodape-blocos { text-align: center; margin: 8px 0; }
 .rodape-blocos .btn .ic { width: 18px; height: 18px; }
 details.card > summary .barra { grid-column: 1 / -1; }

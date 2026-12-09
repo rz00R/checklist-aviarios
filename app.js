@@ -5,7 +5,7 @@
   var SEMANAL_PADRAO = '2026-12-16';
   var S = {
     cfg: null, boot: null, estado: {}, fila: {}, filaN: 0, recusados: [], ultimoContato: 0,
-    dia: null, diaAuto: true, progDia: {}, navAlvo: null, dlgAberto: false, ignorarPop: false, unidade: null, aba: 'painel', corrigir: false,
+    dia: null, diaAuto: true, progDia: {}, lotesAbertos: {}, navAlvo: null, dlgAberto: false, ignorarPop: false, unidade: null, aba: 'painel', corrigir: false,
     sincronizando: false, erro: '', fechados: {}, abertos: {}, completos: {}, imp: { u: null, av: null, tipo: 'semana', data: null, lote: '', dados: null, carregando: false },
     instalar: null, renderPendente: false
   };
@@ -742,7 +742,10 @@
     S.boot.unidades.forEach(function (u) {
       aviariosDe(u).forEach(function (av) {
         var ls = CL.lotesDa(S.boot.lotes, av.id).slice(-2);
-        var card = h('div', { class: 'painel-card' }, h('h3', null, u.nome + (av.nome ? ' · ' + av.nome : '')));
+        var ul = ls[ls.length - 1], resumo = ul ? 'Lote ' + ul.lote + (ul.aloj ? ' · alojado em ' + CL.br(ul.aloj) : ul.prep ? ' · preparação em ' + CL.br(ul.prep) : ' · sem datas') : 'Nenhum lote cadastrado';
+        var card = h('details', { class: 'painel-card lote-card', open: !!S.lotesAbertos[av.id] },
+          h('summary', null, h('span', { class: 'tl' }, h('b', null, u.nome + (av.nome ? ' · ' + av.nome : '')), h('small', null, resumo)), ic('seta', 'seta')));
+        card.addEventListener('toggle', function () { if (card.open) S.lotesAbertos[av.id] = 1; else delete S.lotesAbertos[av.id]; });
         ls.forEach(function (l) {
           card.appendChild(h('div', { class: 'sub' }, 'Lote ' + l.lote));
           campos.forEach(function (c) {
