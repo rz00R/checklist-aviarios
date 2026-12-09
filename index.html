@@ -211,7 +211,9 @@ button.estado { border: 0; font: inherit; font-size: 13px; font-weight: 500; cur
 .detalhe .card.fixo { position: relative; margin-top: -48px; box-shadow: var(--sombra2); }
 .card.fixo > summary { cursor: default; }
 .card.fixo > summary .seta { visibility: hidden; }
-.voltar-baixo { width: 100%; margin: 6px 0 12px; }
+.ir-prox { text-align: center; padding: 4px 16px 14px; border-top: 1px solid var(--outline-v); }
+.ir-prox .btn { height: 48px; font-size: 15px; gap: 6px; }
+.ir-prox .btn, .conf .btn { border-radius: 0; box-shadow: none; background: none; }
 .tela-dia .card { margin: 10px 0; }
 .rodape-blocos { text-align: center; margin: 8px 0; }
 .rodape-blocos .btn .ic { width: 18px; height: 18px; }
@@ -280,7 +282,7 @@ select.campo option { background: var(--card); color: var(--on-surface); }
 .btn.largo { width: 100%; }
 .btn:disabled { opacity: .45; box-shadow: none; }
 .acoes { display: flex; gap: 8px; flex-wrap: wrap; padding: 8px 16px 14px; }
-.conf { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 8px; padding: 6px 16px 14px; font-size: 13px; color: var(--on-surface-v); }
+.conf { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 4px 8px; padding: 6px 16px 14px; font-size: 13px; color: var(--on-surface-v); text-align: center; }
 .conf .ic { width: 18px; height: 18px; color: var(--success); }
 
 /* Entregas de ração */

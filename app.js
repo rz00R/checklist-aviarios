@@ -5,7 +5,7 @@
   var SEMANAL_PADRAO = '2026-12-16';
   var S = {
     cfg: null, boot: null, estado: {}, fila: {}, filaN: 0, recusados: [], ultimoContato: 0,
-    dia: null, diaAuto: true, progDia: {}, unidade: null, aba: 'painel', corrigir: false,
+    dia: null, diaAuto: true, progDia: {}, navAlvo: null, dlgAberto: false, ignorarPop: false, unidade: null, aba: 'painel', corrigir: false,
     sincronizando: false, erro: '', fechados: {}, abertos: {}, completos: {}, imp: { u: null, av: null, tipo: 'semana', data: null, lote: '', dados: null, carregando: false },
     instalar: null, renderPendente: false
   };
@@ -253,7 +253,7 @@
     if (!gestor()) return;
     var abas = [['painel', 'Painel', 'painel'], ['dia', 'Dia', 'dia'], ['lotes', 'Lotes', 'camadas'], ['imprimir', 'Imprimir', 'imprimir']].filter(function (a) { return a[0] !== 'lotes' || admin(); });
     el.appendChild(h('nav', { class: 'nav' }, abas.map(function (a) {
-      return h('button', { class: S.aba === a[0] ? 'sel' : '', onclick: function () { S.aba = a[0]; pintar(); window.scrollTo(0, 0); } },
+      return h('button', { class: S.aba === a[0] ? 'sel' : '', onclick: function () { if (S.aba !== a[0]) navegar({ aba: a[0], ficha: null }); } },
         h('span', { class: 'pilula' }, ic(a[2])), a[1]);
     })));
   }
@@ -276,7 +276,7 @@
   /* Diálogo M3 (substitui alert/prompt) */
   function dialogo(titulo, texto, campo, botao, ok) {
     var el = document.getElementById('dialogo'), inp = null;
-    function fechar() { el.textContent = ''; }
+    function fechar() { el.textContent = ''; if (S.dlgAberto) { S.dlgAberto = false; S.ignorarPop = true; history.back(); } }
     if (campo) inp = h('input', { class: 'campo', type: campo.tipo || 'text', value: campo.valor || '', placeholder: campo.placeholder || '', inputmode: campo.inputmode || null });
     el.textContent = '';
     el.appendChild(h('div', { class: 'veu', onclick: function (e) { if (e.target === e.currentTarget) fechar(); } },
@@ -284,6 +284,7 @@
         h('div', { class: 'acoes' },
           botao ? h('button', { class: 'btn texto', onclick: fechar }, 'Cancelar') : null,
           h('button', { class: 'btn texto', onclick: function () { var v = inp ? inp.value.trim() : true; fechar(); if (ok) ok(v); } }, botao || 'OK')))));
+    if (!S.dlgAberto) { S.dlgAberto = true; history.pushState(history.state, ''); }
     if (inp) setTimeout(function () { inp.focus(); }, 50);
   }
 
@@ -337,8 +338,8 @@
     /* uma ficha aberta em tela própria */
     if (S.ficha && S.ficha !== '*') {
       var sel = cards.filter(function (c) { return c.dataset.id === S.ficha; })[0];
-      if (sel) return telaFicha(sel, u, D);
-      S.ficha = null;
+      if (sel) return telaFicha(sel, u, D, cards[cards.indexOf(sel) + 1]);
+      S.ficha = null; history.replaceState({ nav: 1, aba: S.aba, ficha: null }, '');
     }
 
     var wrap = h('div', { class: 'tela-dia' }), _ap = wrap.appendChild.bind(wrap);
@@ -362,11 +363,11 @@
     if (S.ficha === '*') {
       wrap.appendChild(h('div', { class: 'resumo' }, avs.map(function (av) { return blocoAviario(av, D); })));
       wrap.appendChild(h('div', { class: 'tit-fichas' }, h('span', null, D === hoje() ? 'Fichas de hoje' : 'Fichas de ' + CL.br(D).slice(0, 5)),
-        h('button', { class: 'btn texto', id: 'ver-blocos', onclick: function () { S.ficha = null; pintar(); } }, ic('painel', 'p'), 'Ver em blocos')));
+        h('button', { class: 'btn texto', id: 'ver-blocos', onclick: function () { navegar({ ficha: null }); } }, ic('painel', 'p'), 'Ver em blocos')));
       cards.forEach(function (c) { wrap.appendChild(c); });
     } else {
       wrap.appendChild(h('div', { class: 'blocos' }, cards.map(bloco)));
-      wrap.appendChild(h('div', { class: 'rodape-blocos' }, h('button', { class: 'btn texto', id: 'ver-todas', onclick: function () { S.ficha = '*'; pintar(); } }, ic('lista', 'p'), 'Ver todas as fichas em lista')));
+      wrap.appendChild(h('div', { class: 'rodape-blocos' }, h('button', { class: 'btn texto', id: 'ver-todas', onclick: function () { navegar({ ficha: '*' }); } }, ic('lista', 'p'), 'Ver todas as fichas em lista')));
     }
     return wrap;
   }
@@ -380,24 +381,44 @@
   function bloco(c) {
     var m = c._m, p = m.p, completo = m.feito || (p && p.t && p.f === p.t);
     var linha = m.linha || (p && p.t ? p.f + ' de ' + p.t : (m.textoNum || (m.ficha === 'racao' ? 'Registrar entrega' : m.sub || '')));
-    return h('button', { class: 'bloco' + (completo ? ' feito' : '') + ' ficha-' + m.ficha, 'data-id': c.dataset.id, onclick: function () { S.ficha = c.dataset.id; pintar(); window.scrollTo(0, 0); } },
+    return h('button', { class: 'bloco' + (completo ? ' feito' : '') + ' ficha-' + m.ficha, 'data-id': c.dataset.id, onclick: function () { navegar({ ficha: c.dataset.id }); } },
       h('span', { class: 'circ' }, ic(completo ? 'check' : ICONE_FICHA[m.ficha] || 'nota')),
       h('span', { class: 'tx' }, h('b', { class: 'tt' }, m.titulo), h('small', null, linha)));
   }
 
   /* Tela de uma ficha: cabeçalho com voltar + o cartão aberto */
-  function telaFicha(card, u, D) {
+  function telaFicha(card, u, D, prox) {
     card.open = true; card.classList.add('fixo');
     var sm = card.querySelector('summary'); if (sm) sm.addEventListener('click', function (e) { e.preventDefault(); });
-    var voltar = function () { S.ficha = null; pintar(); window.scrollTo(0, 0); };
+    var voltar = function () { navegar({ ficha: null }); };
+    card.appendChild(h('div', { class: 'ir-prox' }, prox
+      ? h('button', { class: 'btn texto', onclick: function () { navegar({ ficha: prox.dataset.id }); } }, 'Ir para ' + prox._m.titulo, ic('seta2', 'p'))
+      : h('button', { class: 'btn texto', onclick: voltar }, ic('voltar', 'p'), 'Voltar ao início')));
     return h('div', { class: 'tela-dia detalhe' },
       h('section', { class: 'heroi-bloco volta' },
         h('button', { class: 'voltar', onclick: voltar }, ic('voltar', 'p'), 'Voltar'),
         h('h2', null, D === hoje() ? 'Fichas de hoje' : 'Fichas de ' + CL.br(D).slice(0, 5)),
         h('p', null, u.nome + ' · ' + diaPorExtenso(D))),
-      card,
-      h('button', { class: 'btn contorno voltar-baixo', onclick: voltar }, ic('voltar', 'p'), 'Voltar ao início'));
+      card);
   }
+
+  /* Navegação com o botão/gesto "voltar" do celular: cada tela entra no histórico do navegador */
+  function nivel(st) { var n = 0; if (gestor() && st.aba !== 'painel') n++; if (st.ficha && (!gestor() || st.aba === 'dia')) n++; return n; }
+  function aplicarNav(st) { S.aba = st.aba; S.ficha = st.ficha || null; pintar(); window.scrollTo(0, 0); }
+  function navegar(novo) {
+    novo = { nav: 1, aba: novo.aba || S.aba, ficha: novo.ficha === undefined ? S.ficha : novo.ficha };
+    var c = nivel({ aba: S.aba, ficha: S.ficha }), n = nivel(novo);
+    if (n < c && (history.state && history.state.nav)) { S.navAlvo = novo; history.go(n - c); return; }
+    if (n > c) for (var k = c; k < n; k++) history.pushState(novo, ''); else history.replaceState(novo, '');
+    aplicarNav(novo);
+  }
+  window.addEventListener('popstate', function (e) {
+    if (S.ignorarPop) { S.ignorarPop = false; return; }
+    if (S.dlgAberto) { S.dlgAberto = false; document.getElementById('dialogo').textContent = ''; return; }
+    if (S.navAlvo) { var alvo = S.navAlvo; S.navAlvo = null; history.replaceState(alvo, ''); aplicarNav(alvo); return; }
+    var st = e.state && e.state.nav ? e.state : { aba: gestor() ? 'painel' : 'dia', ficha: null };
+    aplicarNav(st);
+  });
 
   /* Faixa azul: andamento do dia e botão de concluir */
   function podeConcluir(u, D) { return (gestor() ? admin() && S.corrigir : true) && editavel(u.id, 'assinatura', D); }
@@ -546,10 +567,10 @@
       corpo,
       gestor() && (admin() || conferido) ? h('div', { class: 'conf' }, conferido
         ? [ic('feitoTudo'), 'Conferido por ' + primeiroNome(conf.por) + ' em ' + dataHora(conf.t), admin() ? h('button', { class: 'btn texto', onclick: function () { marcar(u.id, 'conferido', ficha + '@' + ref, 'ok', 0); } }, 'Desfazer') : null]
-        : h('button', { class: 'btn contorno', onclick: function () { marcar(u.id, 'conferido', ficha + '@' + ref, 'ok', 1); } }, ic('feitoTudo'), 'Marcar como conferido')) : null);
+        : h('button', { class: 'btn texto', onclick: function () { marcar(u.id, 'conferido', ficha + '@' + ref, 'ok', 1); } }, ic('feitoTudo'), 'Marcar como conferido')) : null);
     if (comAnel) { det.dataset.f = p.f; det.dataset.t = p.t; }
     det.dataset.id = id; det._m = { titulo: titulo, sub: sub, p: p, ficha: ficha, textoNum: textoNum };
-    if (completo && S.voltarAo === id) { S.voltarAo = null; if (S.ficha === id) setTimeout(function () { if (S.ficha === id) { S.ficha = null; pintar(); window.scrollTo(0, 0); } }, 900); }
+    if (completo && S.voltarAo === id) { S.voltarAo = null; if (S.ficha === id) setTimeout(function () { if (S.ficha === id) navegar({ ficha: null }); }, 900); }
     if (!completo && S.ficha === id) S.voltarAo = id;
     det.addEventListener('toggle', function () { if (det.open) S.abertos[id] = true; else delete S.abertos[id]; });
     return det;
@@ -674,7 +695,7 @@
         h('div', { class: 'linhas' }, h('div', { class: 'lin' }, h('span', null, 'Ficha semanal'), barra(ps), h('span', { class: 'n' }, ps.f + '/' + ps.t))),
         h('div', { class: 'chips' }, h('span', { class: 'chip' }, ic('nuvemOk'), ult ? 'Último envio ' + dataHora(ult) : 'Ainda sem envios')),
         ocorr.length ? h('div', { class: 'ocorr' }, h('b', null, ic('alerta'), 'Ocorrências'), ocorr.map(function (o) { return h('div', null, h('b', { style: 'display:inline' }, o.d + ': '), o.t); })) : null,
-        h('div', { class: 'acoes' }, h('button', { class: 'btn tonal', onclick: function () { S.unidade = u.id; S.dia = D; S.diaAuto = true; S.aba = 'dia'; S.ficha = null; pintar(); window.scrollTo(0, 0); } }, ic('dia'), 'Ver o dia'))));
+        h('div', { class: 'acoes' }, h('button', { class: 'btn tonal', onclick: function () { S.unidade = u.id; S.dia = D; S.diaAuto = true; navegar({ aba: 'dia', ficha: null }); } }, ic('dia'), 'Ver o dia'))));
     });
     return box;
   }
@@ -949,6 +970,7 @@
       await carregar(); pintar();
       if (S.cfg) enviar(true);
     }
+    S.ficha = null; history.replaceState({ nav: 1, aba: S.aba, ficha: null }, '');
     window.addEventListener('online', function () { enviar(false); });
     window.addEventListener('offline', function () { pintarStatus(); pintarFaixas(); });
     window.addEventListener('scroll', function () { document.getElementById('appbar').classList.toggle('rolou', window.scrollY > 4); }, { passive: true });
