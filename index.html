@@ -12,10 +12,12 @@
   function aplicar() {
     var escuro = escolha ? escolha === 'escuro' : !!(mq && mq.matches);
     document.documentElement.setAttribute('data-tema', escuro ? 'escuro' : 'claro');
-    var m = document.getElementById('cor-tema'); if (m) m.setAttribute('content', escuro ? '#111318' : '#F9F9FF');
+    var heroi = document.body && document.body.classList.contains('heroi');
+    var m = document.getElementById('cor-tema'); if (m) m.setAttribute('content', heroi ? (escuro ? '#224777' : '#3A5F94') : escuro ? '#111318' : '#F9F9FF');
     var b = document.getElementById('tema');
     if (b) { b.setAttribute('aria-pressed', escuro ? 'true' : 'false'); b.title = escuro ? 'Modo noite ligado — tocar para modo dia' : 'Modo dia — tocar para ligar o modo noite'; }
   }
+  window.aplicarTema = aplicar;
   window.trocarTema = function () {
     escolha = document.documentElement.getAttribute('data-tema') === 'escuro' ? 'claro' : 'escuro';
     try { localStorage.setItem('tema', escolha); } catch (e) {}
@@ -43,6 +45,7 @@
   --card: #FFFFFF; --on-surface: #191C20; --on-surface-v: #44474E; --outline: #74777F; --outline-v: #C4C6D0;
   --sombra: 0 1px 2px rgba(20, 30, 50, .12), 0 1px 3px 1px rgba(20, 30, 50, .08);
   --sombra2: 0 2px 6px 2px rgba(20, 30, 50, .12), 0 1px 2px rgba(20, 30, 50, .2);
+  --hero1: #3A5F94; --hero2: #1F3F6E; --hero-anel: #A8C8FF;
 }
 :root[data-tema="escuro"] {
   color-scheme: dark;
@@ -54,6 +57,7 @@
   --surface: #111318; --surface-low: #191C20; --surface-c: #1D2024; --surface-high: #282A2F; --surface-highest: #33353A;
   --card: #1D2024; --on-surface: #E2E2E9; --on-surface-v: #C4C6D0; --outline: #8E9099; --outline-v: #44474E;
   --sombra: 0 1px 3px rgba(0, 0, 0, .5); --sombra2: 0 2px 8px rgba(0, 0, 0, .6);
+  --hero1: #224777; --hero2: #152C4E; --hero-anel: #A8C8FF;
 }
 .btn-tema { width: 40px; height: 40px; border: 0; border-radius: 50%; background: transparent; color: var(--on-surface-v); display: grid; place-items: center; cursor: pointer; flex: none; padding: 0; transition: background .15s; }
 .btn-tema:active { background: var(--surface-high); }
@@ -113,20 +117,18 @@ main { max-width: 760px; margin: 0 auto; padding: 4px 16px 120px; }
 .dia.sel .ponto { background: var(--on-primary); }
 
 /* Resumo do lote */
-.resumo { display: grid; gap: 8px; margin: 4px 0 16px; }
-.av { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-radius: 16px; background: var(--secondary-c); color: var(--on-secondary-c); }
-.av .tag { width: 44px; height: 44px; border-radius: 50%; background: var(--card); color: var(--primary); display: grid; place-items: center; font-weight: 700; font-size: 13px; flex: none; }
-.av .txt { flex: 1; font-size: 13px; line-height: 1.35; }
-.av .txt b { display: block; font-size: 15px; font-weight: 500; }
-.av .idade { text-align: center; line-height: 1; flex: none; }
-.av .idade b { display: block; font-size: 26px; font-weight: 500; }
-.av .idade small { font-size: 11px; }
+.resumo { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; margin: 4px 0 8px; }
+.av { padding: 12px 16px; border-radius: 20px; background: var(--secondary-c); color: var(--on-secondary-c); line-height: 1.3; }
+.av small { display: block; font-size: 12px; opacity: .8; }
+.av .idade { font-size: 14px; margin: 2px 0 1px; }
+.av .idade b { font-size: 26px; font-weight: 500; }
+.av .idade.sem { font-size: 17px; font-weight: 500; margin: 6px 0 2px; }
 
 /* Cartões das fichas */
 .card { background: var(--card); border-radius: 20px; margin: 12px 0; box-shadow: var(--sombra); overflow: hidden; }
-details.card > summary { list-style: none; cursor: pointer; padding: 16px 16px 14px; display: grid; grid-template-columns: 40px 1fr auto 24px; gap: 6px 12px; align-items: center; }
+details.card > summary { list-style: none; cursor: pointer; padding: 14px 14px 14px 16px; display: grid; grid-template-columns: 44px 1fr auto 20px; gap: 6px 12px; align-items: center; }
 details.card > summary::-webkit-details-marker { display: none; }
-.card .ico { width: 40px; height: 40px; border-radius: 12px; background: var(--primary-c); color: var(--on-primary-c); display: grid; place-items: center; }
+.card .ico { width: 44px; height: 44px; border-radius: 14px; background: var(--primary-c); color: var(--on-primary-c); display: grid; place-items: center; }
 .card.feito .ico { background: var(--success-c); color: var(--on-success-c); }
 .card .tit b { display: block; font-size: 16px; font-weight: 500; line-height: 1.3; }
 .card .tit small { display: block; font-size: 13px; color: var(--on-surface-v); line-height: 1.35; margin-top: 2px; }
@@ -134,6 +136,36 @@ details.card > summary::-webkit-details-marker { display: none; }
 .card.feito .num { color: var(--success); }
 .card .seta { color: var(--on-surface-v); transition: transform .2s; }
 details[open] > summary .seta { transform: rotate(180deg); }
+.card .seta { width: 20px; height: 20px; }
+.card .ico .ic.cor { width: 30px; height: 30px; }
+.card.ficha-racao:not(.feito) .ico { background: var(--warn-c); color: var(--on-warn-c); }
+/* Anel de progresso (centro transparente) */
+.anel { --sz: 44px; --bw: 5px; --rc: var(--primary); --rt: var(--surface-highest); position: relative; width: var(--sz); height: var(--sz); display: grid; place-items: center; flex: none; }
+.anel::before { content: ""; position: absolute; inset: 0; border-radius: 50%; background: conic-gradient(var(--rc) calc(var(--v, 0) * 1%), var(--rt) 0);
+  -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - var(--bw) - .5px), #000 calc(100% - var(--bw))); mask: radial-gradient(farthest-side, transparent calc(100% - var(--bw) - .5px), #000 calc(100% - var(--bw))); }
+.anel b { position: relative; font-size: 11px; font-weight: 600; letter-spacing: -.2px; }
+.anel.ok { --rc: var(--success); }
+.anel.g { --sz: 92px; --bw: 12px; --rc: var(--hero-anel); --rt: rgba(255, 255, 255, .2); }
+.anel.g b { font-size: 22px; font-weight: 500; }
+/* Layout "resumo no topo" */
+.heroi .appbar, .heroi .appbar.rolou { background: var(--hero1); color: #fff; }
+.heroi .appbar { transition: box-shadow .2s; }
+.heroi .appbar.rolou { box-shadow: 0 2px 8px rgba(0, 0, 0, .25); }
+.heroi .appbar h1 small { color: rgba(255, 255, 255, .8); }
+.heroi .appbar .marca { background: rgba(255, 255, 255, .16); color: #fff; }
+.heroi .estado:not(.off) { background: rgba(255, 255, 255, .16); color: #fff; }
+.heroi .btn-tema { color: #fff; }
+.heroi .btn-tema:active { background: rgba(255, 255, 255, .16); }
+.heroi-bloco { margin: -4px -16px 0; padding: 4px 22px 62px; background: linear-gradient(180deg, var(--hero1), var(--hero2)); color: #fff; border-radius: 0 0 32px 32px; display: flex; align-items: center; gap: 18px; }
+.heroi-bloco h2 { margin: 0; font-size: 26px; font-weight: 500; line-height: 1.15; }
+.heroi-bloco p { margin: 6px 0 0; font-size: 14px; opacity: .88; }
+.tela-dia > .dias { position: relative; margin: -46px 0 14px; padding: 8px; gap: 2px; background: var(--card); border-radius: 24px; box-shadow: 0 4px 14px rgba(0, 0, 0, .14); }
+.tela-dia > .dias .dia { flex: 1 0 44px; width: auto; height: 60px; border: 0; background: transparent; }
+.tela-dia > .dias .dia span { font-size: 18px; }
+.tela-dia > .dias .dia .ponto { bottom: 5px; width: 5px; height: 5px; }
+.tela-dia > .dias .dia.sel { background: var(--primary); }
+.tit-fichas { margin: 18px 4px 6px; font-size: 14px; font-weight: 500; color: var(--on-surface-v); }
+.tela-dia .card { margin: 10px 0; }
 details.card > summary .barra { grid-column: 1 / -1; }
 .barra { height: 4px; border-radius: 2px; background: var(--surface-highest); overflow: hidden; }
 .barra i { display: block; height: 100%; border-radius: 2px; background: var(--primary); transition: width .3s; }

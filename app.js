@@ -41,7 +41,7 @@
   /* Campos com lista de escolha (tipos de ração da Seara) */
   var OPCOES = { 'racao|rac02': ['Pré Inicial (RAPI)', 'Inicial (RAI)', 'Crescimento 1 (RAC 1)', 'Crescimento 2 (RAC 2)', 'Final 5 Dias (RAF)'] };
   var OBRIGATORIOS_RACAO = ['racAV', 'rac02', 'rac03', 'rac04'];   // aviário, tipo de ração, NF e lacre
-  var ICONE_FICHA = { diaria: 'dia', semanal: 'semana', alojamento: 'ave', forno_inicio: 'fogo', forno: 'fogo', forno_fim: 'fogo', preparacao: 'ferramenta', apanha: 'saida', vazio: 'agua', racao: 'caminhao' };
+  var ICONE_FICHA = { diaria: 'dia', semanal: 'semana', alojamento: 'galinha', forno_inicio: 'fogo', forno: 'fogo', forno_fim: 'fogo', preparacao: 'ferramenta', apanha: 'saida', vazio: 'agua', racao: 'caminhao' };
 
   /* ---------- utilidades ---------- */
   function h(tag, at) {
@@ -62,9 +62,18 @@
     });
     return el;
   }
+  /* Galinha branca de perfil (ícone colorido: corpo branco, crista vermelha, bico e pés amarelos) */
+  var GALINHA = '<path d="M11.2 17.2v3M10 20.4h2.4M14.4 17.2v3M13.2 20.4h2.4" fill="none" stroke="#E8A317" stroke-width="1.3" stroke-linecap="round"/>' +
+    '<path d="M6.5 4.9c-.3-1.1.6-1.8 1.1-1 .3-.9 1.4-.9 1.4.1.7-.4 1.4.3.8 1.1z" fill="#D7261E"/>' +
+    '<path d="M5.5 8.3c-.5 1-.1 1.9.7 1.6.3-.5.2-1.1 0-1.5z" fill="#D7261E"/>' +
+    '<path d="M5.4 6.7 3.4 7.5l2 .6z" fill="#F2B21B"/>' +
+    '<path d="M5.3 7.6c-.1-1.7 1-3 2.5-3s2.6 1.2 2.6 2.6c0 1 .5 2 1.8 2.2 2.3.3 4.6-.4 6.4-2l2-2c.4 2.6 0 5.2-1 7-1 3.2-4 5-7.2 5-3.6 0-5.8-2.4-6-5.4-.1-1.4.2-2.4-.2-3.2z" fill="#fff" stroke="currentColor" stroke-width="1.1" stroke-linejoin="round"/>' +
+    '<path d="M11.6 11.6c2-.9 5-.7 6 .9-1.2 2-4.2 2.4-6 .9z" fill="#fff" stroke="currentColor" stroke-width="1" stroke-linejoin="round"/>' +
+    '<circle cx="7.5" cy="6.6" r=".7" fill="currentColor"/>';
   function ic(nome, cls) {
     var ns = 'http://www.w3.org/2000/svg', s = document.createElementNS(ns, 'svg'), p = document.createElementNS(ns, 'path');
     s.setAttribute('viewBox', '0 0 24 24'); s.setAttribute('class', 'ic' + (cls ? ' ' + cls : '')); s.setAttribute('aria-hidden', 'true');
+    if (nome === 'galinha') { s.setAttribute('class', s.getAttribute('class') + ' cor'); s.innerHTML = GALINHA; return s; }
     p.setAttribute('d', ICON[nome] || ICON.check); s.appendChild(p); return s;
   }
   function uuid() { return (crypto.randomUUID ? crypto.randomUUID() : 'x' + Date.now().toString(36) + Math.random().toString(36).slice(2)); }
@@ -188,6 +197,7 @@
     var y = window.scrollY, main = document.getElementById('principal');
     main.textContent = '';
     document.body.classList.toggle('com-nav', !!gestor());
+    document.body.classList.toggle('heroi', !!(S.cfg && S.cfg.c && S.boot && unidadeAtual() && (!gestor() || S.aba === 'dia')));
     if (!S.cfg || !S.cfg.c) main.appendChild(telaCodigo());
     else if (!S.boot) main.appendChild(h('div', { class: 'vazio' }, h('p', null, S.erro ? S.erro : 'Carregando pela primeira vez… é preciso internet só agora.'),
       S.erro ? h('button', { class: 'btn tonal', onclick: function () { S.erro = ''; pintar(); enviar(true); } }, ic('sync'), 'Tentar de novo') : null));
@@ -198,6 +208,7 @@
     var sub = document.getElementById('subtitulo');
     sub.textContent = S.boot ? (gestor() ? S.boot.nome + (admin() ? '' : ' · consulta') : (unidadeAtual() || {}).nome + ' · ' + S.boot.nome) : '';
     window.scrollTo(0, y);
+    if (window.aplicarTema) window.aplicarTema();
   }
 
   function pintarStatus() {
@@ -282,16 +293,21 @@
   function telaDia(modoAdmin) {
     var u = unidadeAtual(); if (!u) return h('div', { class: 'vazio' }, 'Nenhum núcleo liberado para este código.');
     var D = S.dia || hoje();
-    var wrap = h('div', null), _ap = wrap.appendChild.bind(wrap);
+    var wrap = h('div', { class: 'tela-dia' }), _ap = wrap.appendChild.bind(wrap);
     wrap.appendChild = function (x) { return x ? _ap(x) : null; };
     var us = S.boot.unidades;
+    var anel = h('div', { class: 'anel g' }, h('b', null, '')), txtHeroi = h('p', null, '');
+    var mes = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'][+D.slice(5, 7) - 1];
+    var semana = ['Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado', 'Domingo'][CL.weekday(D)];
+    wrap.appendChild(h('section', { class: 'heroi-bloco' }, anel, h('div', null, h('h2', null, (D === hoje() ? 'Hoje, ' + semana.toLowerCase() : semana) + ',', h('br'), D.slice(8) + ' de ' + mes), txtHeroi)));
+    wrap.appendChild(seletorDias(D, u));
     if (modoAdmin || us.length > 1) wrap.appendChild(h('div', { class: 'topo' },
       us.length > 1 ? h('select', { class: 'campo', 'aria-label': 'Núcleo', onchange: function (e) { S.unidade = e.target.value; pintar(); } },
         us.map(function (x) { return h('option', { value: x.id, selected: x.id === u.id }, x.nome); })) : h('h2', { class: 'titulo-l' }, u.nome),
       modoAdmin && admin() ? h('label', { class: 'troca' }, h('input', { type: 'checkbox', checked: S.corrigir, onchange: function (e) { S.corrigir = e.target.checked; pintar(); } }), h('span', { class: 'switch' }), 'Corrigir') : null));
-    wrap.appendChild(seletorDias(D, u));
     var avs = aviariosDe(u);
     wrap.appendChild(h('div', { class: 'resumo' }, avs.map(function (av) { return blocoAviario(av, D); })));
+    wrap.appendChild(h('h3', { class: 'tit-fichas' }, D === hoje() ? 'Fichas de hoje' : 'Fichas de ' + CL.br(D).slice(0, 5)));
 
     wrap.appendChild(cartaoDuplo(u, 'diaria', D, 'Ficha diária', 'Toque no texto para marcar os dois aviários'));
     var alojados = avsAtivos(u, 'alojamento', D);
@@ -323,18 +339,22 @@
         ? h('span', { class: 'chip ok' }, ic('feitoTudo'), 'Dia concluído por ' + primeiroNome(a.por) + ' às ' + hora(a.t))
         : h('span', { class: 'chip nao' }, ic('relogio'), 'Dia ainda não concluído')));
     }
+    var tf = 0, tt = 0;
+    wrap.querySelectorAll('details.card[data-t]').forEach(function (c) { tf += +c.dataset.f; tt += +c.dataset.t; });
+    var pct = tt ? Math.floor(100 * tf / tt) : 0, assin = val(u.id, 'assinatura', D, 'ok');
+    anel.style.setProperty('--v', pct); anel.firstChild.textContent = pct + '%';
+    txtHeroi.textContent = assin && CL.marcado(assin.v) ? 'Dia concluído às ' + hora(assin.t) + ' · ' + tf + ' de ' + tt + ' itens'
+      : tf + ' de ' + tt + ' itens feitos';
     return wrap;
   }
 
   function blocoAviario(av, D) {
-    var fs = CL.fases(S.boot.lotes, av.id, D), txt, sub = '', idade = null;
-    if (fs.alojado) { txt = 'Lote ' + fs.alojado.lote; sub = 'Alojado em ' + CL.br(fs.alojado.aloj).slice(0, 5); idade = CL.diffDays(D, fs.alojado.aloj) + 1; }
-    else if (fs.apanha) { txt = 'Lote ' + fs.apanha.lote; sub = 'Apanha / vazio sanitário'; }
-    else txt = 'Sem lote em andamento';
+    var fs = CL.fases(S.boot.lotes, av.id, D), lote = null, grande, sub = '';
+    if (fs.alojado) { lote = fs.alojado.lote; sub = 'Alojado em ' + CL.br(fs.alojado.aloj).slice(0, 5); grande = h('div', { class: 'idade' }, h('b', null, (CL.diffDays(D, fs.alojado.aloj) + 1) + 'º'), ' dia'); }
+    else if (fs.apanha) { lote = fs.apanha.lote; grande = h('div', { class: 'idade sem' }, 'Apanha / vazio'); }
+    else grande = h('div', { class: 'idade sem' }, 'Sem lote');
     if (fs.preparacao) sub += (sub ? ' · ' : '') + 'preparando o ' + fs.preparacao.lote + (fs.preparacao.aloj ? ' (chega ' + CL.br(fs.preparacao.aloj).slice(0, 5) + ')' : '');
-    return h('div', { class: 'av' }, h('div', { class: 'tag' }, av.nome || '—'),
-      h('div', { class: 'txt' }, h('b', null, txt), sub),
-      idade !== null ? h('div', { class: 'idade' }, h('b', null, idade), h('small', null, 'dias')) : null);
+    return h('div', { class: 'av' }, h('small', null, (av.nome || '—') + (lote ? ' · Lote ' + lote : '')), grande, sub ? h('small', { class: 'aloj' }, sub) : null);
   }
 
   function seletorDias(D, u) {
@@ -441,18 +461,20 @@
     var completo = p && p.t && p.f === p.t;
     if (completo && S.completos[id] === false) delete S.abertos[id];   // acabou de completar: recolhe
     S.completos[id] = !!completo;
-    var det = h('details', { class: 'card' + (completo ? ' feito' : ''), open: !!S.abertos[id] },
+    var comAnel = p && p.t;
+    var det = h('details', { class: 'card ficha-' + ficha + (completo ? ' feito' : ''), open: !!S.abertos[id] },
       h('summary', null,
         h('span', { class: 'ico' }, ic(completo ? 'check' : ICONE_FICHA[ficha] || 'nota')),
         h('span', { class: 'tit' }, h('b', null, titulo), sub ? h('small', null, sub) : null),
-        h('span', { class: 'num' }, textoNum || (p && p.t ? p.f + '/' + p.t : '')),
-        ic('seta', 'seta'),
-        p && p.t ? barra(p) : null),
+        comAnel ? h('span', { class: 'anel' + (completo ? ' ok' : ''), style: '--v:' + Math.floor(100 * p.f / p.t) }, h('b', null, p.f + '/' + p.t))
+          : h('span', { class: 'num' }, textoNum || ''),
+        ic('seta', 'seta')),
       pode ? null : h('div', { class: 'trava' }, ic('cadeado', 'p'), admin() ? 'Somente leitura — ligue "Corrigir" para alterar.' : gestor() ? 'Somente consulta.' : 'Prazo de ' + CL.PRAZO_H + ' h encerrado — somente leitura.'),
       corpo,
       gestor() && (admin() || conferido) ? h('div', { class: 'conf' }, conferido
         ? [ic('feitoTudo'), 'Conferido por ' + primeiroNome(conf.por) + ' em ' + dataHora(conf.t), admin() ? h('button', { class: 'btn texto', onclick: function () { marcar(u.id, 'conferido', ficha + '@' + ref, 'ok', 0); } }, 'Desfazer') : null]
         : h('button', { class: 'btn contorno', onclick: function () { marcar(u.id, 'conferido', ficha + '@' + ref, 'ok', 1); } }, ic('feitoTudo'), 'Marcar como conferido')) : null);
+    if (comAnel) { det.dataset.f = p.f; det.dataset.t = p.t; }
     det.addEventListener('toggle', function () { if (det.open) S.abertos[id] = true; else delete S.abertos[id]; });
     return det;
   }
@@ -565,7 +587,7 @@
       var ps = progresso(u.id, 'semanal', CL.mondayOf(D));
       box.appendChild(h('div', { class: 'painel-card' },
         h('h3', null, u.nome),
-        avs.map(function (av) { return blocoAviario(av, D); }).map(function (el) { el.style.marginTop = '10px'; return el; }),
+        h('div', { class: 'resumo', style: 'margin:10px 0 4px' }, avs.map(function (av) { return blocoAviario(av, D); })),
         bloco(D, 'Hoje'), bloco(ontem, 'Ontem'),
         h('div', { class: 'sub' }, 'Semana'),
         h('div', { class: 'linhas' }, h('div', { class: 'lin' }, h('span', null, 'Ficha semanal'), barra(ps), h('span', { class: 'n' }, ps.f + '/' + ps.t))),
