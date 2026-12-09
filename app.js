@@ -1,7 +1,7 @@
 /* Checklist dos Aviários — app do celular (Material Design 3) */
 (function () {
   'use strict';
-  var VERSAO = 'v38';   // igual a window.VERSAO_PAGINA (index.html) e ao CACHE do sw.js
+  var VERSAO = 'v39';   // igual a window.VERSAO_PAGINA (index.html) e ao CACHE do sw.js
   var DIAS = ['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom'];
   var SEMANAL_PADRAO = '2026-12-16';
   var S = {
@@ -458,7 +458,8 @@
         dialogo('Desfazer a conclusão?', 'O dia ' + CL.br(D) + ' volta a ficar em aberto.', null, 'Desfazer', function () { marcar(u.id, 'assinatura', D, 'ok', 0); });
       } }, 'Desfazer');
     } else {
-      tit = pode ? 'Falta concluir o dia' : gestor() ? 'Dia ainda não concluído' : 'Prazo encerrado — dia não concluído';
+      var vencido = CL.janela(ctx(), u.id, 'assinatura', D).fim < agoraCerta();
+      tit = pode ? 'Falta concluir o dia' : vencido ? 'Prazo encerrado — dia não concluído' : 'Dia ainda não concluído';
       if (pode) acao = h('button', { class: 'acao', onclick: function () {
         var p = progressoDuplo(u, 'diaria', D);
         dialogo('Concluir o dia ' + CL.br(D).slice(0, 5) + '?', p.f < p.t ? 'Ainda faltam ' + (p.t - p.f) + ' item(ns) na ficha diária. Concluir mesmo assim?' : 'Isso registra que você terminou as fichas de hoje.', null, 'Concluir', function () { marcar(u.id, 'assinatura', D, 'ok', 1); });
@@ -555,9 +556,9 @@
     var chave = u.id + '|' + S.busca;
     if (r.erro) linha.appendChild(h('p', { class: 'dica-busca' }, 'Digite um dia da semana (quarta), uma data sem ano (05/09) ou com ano (05/09/26).'));
     else if (!r.lista.length) linha.appendChild(h('p', { class: 'dica-busca' }, 'Nenhum dia encontrado.'));
-    var gest = gestor(), lim = agoraCerta();
+    var lim = agoraCerta();
     r.lista.forEach(function (d) {
-      var aberto = gest ? true : CL.janela(ctx(), u.id, 'diaria', d).fim >= lim;
+      var aberto = CL.janela(ctx(), u.id, 'diaria', d).fim >= lim;   // prazo de 24 h (o responsável só altera com "Corrigir")
       var ok = concluidoEm(u, d);
       var rotData = d === t ? 'Hoje' : CL.br(d).slice(0, 5) + (d.slice(0, 4) !== ano ? '/' + d.slice(2, 4) : '');
       var rotSemana = d === t ? 'Hoje' : DIAS[CL.weekday(d)];
