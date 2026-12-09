@@ -44,12 +44,16 @@ var Core = (function () {
       var cfg = await get('cfg');
       if (!cfg || !cfg.c || !cfg.api) return { ok: false, motivo: 'sem-config' };
       var f = (await fila()).sort(function (a, b) { return a.t - b.t; }).slice(0, 300);
-      var cursor = (await get('cursor')) || 0;
-      var j = await post(cfg.api, { c: cfg.c, dev: cfg.dev, ops: f, desde: cursor, boot: !!boot });
+      var cursor = (await get('cursor')) || 0, geracao = await get('geracao');
+      var t0 = Date.now();
+      var j = await post(cfg.api, { c: cfg.c, dev: cfg.dev, ops: f, desde: cursor, geracao: geracao === undefined ? null : geracao, relogio: t0, boot: !!boot });
       var est = j.reset ? {} : ((await get('estado')) || {});
       (j.estado || []).forEach(function (a) { CL.juntar(est, a[0], { v: a[1], t: a[2], s: a[3], por: a[4], rc: a[5] }); });
       await put('estado', est);
       await put('cursor', j.cursor || 0);
+      if (j.geracao !== undefined) await put('geracao', j.geracao);
+      /* diferença entre o relógio do celular e o do servidor (para não errar o dia e o prazo se o celular estiver com a hora errada) */
+      if (j.agora) await put('desvio', j.agora - Math.round((t0 + Date.now()) / 2));
       if (j.boot) await put('boot', j.boot);
       var rec = (await get('recusados')) || [], ids = [];
       (j.resultados || []).forEach(function (r) {

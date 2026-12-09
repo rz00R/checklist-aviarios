@@ -82,7 +82,9 @@
     p.setAttribute('d', ICON[nome] || ICON.check); s.appendChild(p); return s;
   }
   function uuid() { return (crypto.randomUUID ? crypto.randomUUID() : 'x' + Date.now().toString(36) + Math.random().toString(36).slice(2)); }
-  function hoje() { return CL.dateStr(Date.now()); }
+  /* hora certa: a do celular corrigida pela diferença para o servidor, se o relógio do celular estiver errado (mais de 5 min) */
+  function agoraCerta() { var d = S.desvio || 0; return Date.now() + (Math.abs(d) > 5 * 60e3 ? d : 0); }
+  function hoje() { return CL.dateStr(agoraCerta()); }
   function hora(ms) { var d = new Date(ms - 3 * 3600e3); return ('0' + d.getUTCHours()).slice(-2) + ':' + ('0' + d.getUTCMinutes()).slice(-2); }
   function dataHora(ms) { return CL.br(CL.dateStr(ms)).slice(0, 5) + ' ' + hora(ms); }
   function admin() { return S.boot && S.boot.papel === 'admin'; }
@@ -106,7 +108,7 @@
   }
   function editavel(u, f, r) {
     if (gestor()) return admin() && S.corrigir;
-    var j = CL.janela(ctx(), u, f, r), agora = Date.now();
+    var j = CL.janela(ctx(), u, f, r), agora = agoraCerta();
     return agora >= j.ini && (j.fim === null || agora <= j.fim);
   }
   function progresso(u, ficha, ref) {
@@ -141,6 +143,7 @@
     S.recusados = (await Core.get('recusados')) || [];
     S.ultimoContato = (await Core.get('ultimoContato')) || 0;
     S.versaoServidor = (await Core.get('versaoServidor')) || 1;
+    S.desvio = (await Core.get('desvio')) || 0;
     var f = await Core.fila(), m = {};
     f.sort(function (a, b) { return a.t - b.t; }).forEach(function (op) { m[CL.chave(op.u, op.f, op.r, op.i)] = op; });
     S.fila = m; S.filaN = f.length;
@@ -174,21 +177,21 @@
   }
 
   async function marcarVarios(lista) {
-    var t = Date.now();
-    for (var k = 0; k < lista.length; k++) {
-      var o = lista[k], op = { id: uuid(), u: o.u, f: o.f, r: o.r, i: o.i, v: String(o.v), t: t };
-      await Core.enfileirar(op);
-      S.fila[CL.chave(o.u, o.f, o.r, o.i)] = op; S.filaN++;
-    }
+    var t = Date.now(), ops = lista.map(function (o) { return { id: uuid(), u: o.u, f: o.f, r: o.r, i: o.i, v: String(o.v), t: t }; });
+    ops.forEach(function (op) { S.fila[CL.chave(op.u, op.f, op.r, op.i)] = op; S.filaN++; });
+    S.marcouEm = Date.now();
     pintar();
+    for (var k = 0; k < ops.length; k++) await Core.enfileirar(ops[k]);
     agendarEnvio();
   }
 
-  async function marcar(u, f, r, i, v) {
+  async function marcar(u, f, r, i, v, adiar) {
     var op = { id: uuid(), u: u, f: f, r: r, i: i, v: String(v), t: Date.now() };
-    await Core.enfileirar(op);
-    S.fila[CL.chave(u, f, r, i)] = op; S.filaN++;
-    pintar();
+    S.fila[CL.chave(u, f, r, i)] = op; S.filaN++; S.marcouEm = Date.now();   // já vale na tela antes de gravar no celular
+    var gravado = Core.enfileirar(op);
+    /* vindo de um campo de texto (ao sair dele), espera o toque que causou a saída terminar antes de redesenhar a tela */
+    if (adiar) setTimeout(pintar, 350); else pintar();
+    await gravado;
     agendarEnvio();
   }
 
@@ -273,6 +276,8 @@
     } }, ic('check'), 'Concluir o dia'));
   }
 
+  function confirmar(titulo, texto, botao) { return new Promise(function (res) { var ok = false; dialogo(titulo, texto, null, botao, function () { ok = true; res(true); }); var el = document.getElementById('dialogo'); var obs = new MutationObserver(function () { if (!el.firstChild) { obs.disconnect(); if (!ok) res(false); } }); obs.observe(el, { childList: true }); }); }
+
   /* Diálogo M3 (substitui alert/prompt) */
   function dialogo(titulo, texto, campo, botao, ok) {
     var el = document.getElementById('dialogo'), inp = null;
@@ -330,7 +335,8 @@
     /* fichas de uma vez só por lote: depois de completas, só aparecem no dia em que foram feitas */
     var UMA_VEZ = ['forno_inicio', 'forno_fim', 'preparacao', 'apanha', 'vazio'];
     cards = cards.filter(function (c) {
-      var m = c._m; if (UMA_VEZ.indexOf(m.ficha) < 0 || !(m.p && m.p.t && m.p.f === m.p.t)) return true;
+      var m = c._m; if (UMA_VEZ.indexOf(m.ficha) < 0) return true;
+      if (!(m.p && m.p.t && m.p.f === m.p.t)) return m.pode || gestor();   // incompleta: some para o granjeiro quando o prazo acabou
       var t = ultimaMarca(m.uid, m.ficha, m.refs); return t && CL.dateStr(t) === D;
     });
     var tf = 0, tt = 0;
@@ -338,7 +344,7 @@
     /* quando a última marcação deixa o dia em 100%, o dia é concluído sozinho */
     var chDia = u.id + '|' + D, antes = S.progDia[chDia], agora = tt ? tf / tt : 0, asn = val(u.id, 'assinatura', D, 'ok');
     S.progDia[chDia] = agora;
-    if (tt && agora === 1 && antes !== undefined && antes < 1 && !(asn && CL.marcado(asn.v)) && podeConcluir(u, D))
+    if (tt && agora === 1 && antes !== undefined && antes < 1 && Date.now() - (S.marcouEm || 0) < 5000 && !(asn && CL.marcado(asn.v)) && podeConcluir(u, D))
       setTimeout(function () { marcar(u.id, 'assinatura', D, 'ok', 1); }, 0);
 
     /* uma ficha aberta em tela própria */
@@ -474,7 +480,7 @@
     var t = hoje(), linha = h('div', { class: 'dias', role: 'tablist' });
     for (var k = 6; k >= 0; k--) {
       (function (d) {
-        var aberto = gestor() ? true : CL.janela(ctx(), S.unidade, 'diaria', d).fim >= Date.now();
+        var aberto = gestor() ? true : CL.janela(ctx(), S.unidade, 'diaria', d).fim >= agoraCerta();
         var a = val(u.id, 'assinatura', d, 'ok'), ok = a && CL.marcado(a.v);
         var rot = d === t ? 'Hoje' : DIAS[CL.weekday(d)];
         linha.appendChild(h('button', {
@@ -590,7 +596,7 @@
         ? [ic('feitoTudo'), 'Conferido por ' + primeiroNome(conf.por) + ' em ' + dataHora(conf.t), admin() ? h('button', { class: 'btn texto', onclick: function () { marcar(u.id, 'conferido', ficha + '@' + ref, 'ok', 0); } }, 'Desfazer') : null]
         : h('button', { class: 'btn texto', onclick: function () { marcar(u.id, 'conferido', ficha + '@' + ref, 'ok', 1); } }, ic('feitoTudo'), 'Marcar como conferido')) : null);
     if (comAnel) { det.dataset.f = p.f; det.dataset.t = p.t; }
-    det.dataset.id = id; det._m = { titulo: titulo, sub: sub, p: p, ficha: ficha, textoNum: textoNum, uid: u.id, refs: [ref] };
+    det.dataset.id = id; det._m = { titulo: titulo, sub: sub, p: p, ficha: ficha, textoNum: textoNum, uid: u.id, refs: [ref], pode: pode };
     if (completo && S.voltarAo === id) { S.voltarAo = null; if (S.ficha === id) setTimeout(function () { if (S.ficha === id) navegar({ ficha: null }); }, 900); }
     if (!completo && S.ficha === id) S.voltarAo = id;
     det.addEventListener('toggle', function () { if (det.open) S.abertos[id] = true; else delete S.abertos[id]; });
@@ -609,7 +615,7 @@
 
   function campoItem(u, ficha, ref, x, pode) {
     var v = val(u.id, ficha, ref, x.id), atual = v ? v.v : '';
-    var salvar = function (novo) { if (String(novo) !== String(atual)) marcar(u.id, ficha, ref, x.id, novo); };
+    var salvar = function (novo, adiar) { if (String(novo) !== String(atual)) { atual = novo; marcar(u.id, ficha, ref, x.id, novo, adiar); } };
     if (x.tipo === 'aviso') return h('div', { class: 'aviso' }, ic('alerta'), h('div', { class: 'txt-aviso' }, h('span', { class: 'lin-aviso' }, x.texto)));
     if (x.tipo === 'check') {
       var ok = CL.marcado(atual);
@@ -619,7 +625,7 @@
         h('span', { class: 'txt' }, x.texto, ok || (v && v.pend) ? meta(v) : null));
     }
     var input;
-    if (x.tipo === 'texto') input = h('textarea', { class: 'campo', rows: 2, disabled: !pode, placeholder: 'Escreva aqui (opcional)', onchange: function (e) { salvar(e.target.value.trim()); } }, atual);
+    if (x.tipo === 'texto') input = h('textarea', { class: 'campo', rows: 2, maxlength: 1000, disabled: !pode, placeholder: 'Escreva aqui (opcional)', onchange: function (e) { salvar(e.target.value.trim(), true); } }, atual);
     else if (x.tipo === 'data') input = h('input', { type: 'date', class: 'campo', value: atual, disabled: !pode, onchange: function (e) { salvar(e.target.value); } });
     else if (OPCOES[ficha + '|' + x.id] || x.tipo === 'aviario') {
       // escolha em botões (sem lista suspensa e sem opção vazia)
@@ -632,7 +638,7 @@
           onclick: function () { if (!sel) salvar(o); } }, sel ? ic('check') : null, rot(o));
       }));
     }
-    else input = h('input', { type: 'text', class: 'campo', value: atual, disabled: !pode, onchange: function (e) { salvar(e.target.value.trim()); } });
+    else input = h('input', { type: 'text', class: 'campo', maxlength: 200, value: atual, disabled: !pode, onchange: function (e) { salvar(e.target.value.trim(), true); } });
     var obrig = ficha === 'racao' && OBRIGATORIOS_RACAO.indexOf(x.id) >= 0;
     return h(input.tagName === 'DIV' ? 'div' : 'label', { class: 'campo-wrap' }, h('span', null, x.texto + (obrig ? ' *' : '')), input, v ? meta(v) : null);
   }
@@ -674,7 +680,7 @@
       corpo.push(bloco);
     });
     if (podeCriar && !aberta) corpo.push(h('div', { class: 'acoes' }, h('button', {
-      class: 'btn tonal', onclick: function () { if (campoData) marcar(u.id, 'racao', lote + '#' + Date.now().toString(36), campoData, D); }
+      class: 'btn tonal', onclick: function () { if (campoData) marcar(u.id, 'racao', lote + '#' + agoraCerta().toString(36), campoData, D); }
     }, ic('mais'), 'Registrar entrega de ração')));
     var det = cartao('racao@' + lote + '@' + u.id, 'Recebimento de ração', 'Lote ' + lote, null, true, corpo, u, 'racao', lote, refs.length ? refs.length + (refs.length > 1 ? ' entregas' : ' entrega') : '');
     /* bloco da tela inicial: olha só as entregas do dia escolhido */
@@ -980,7 +986,14 @@
   /* ---------- início ---------- */
   async function entrarCom(codigo, api) {
     var cfg = await Core.get('cfg');
-    if (cfg && cfg.c !== codigo) { await Core.limpar(); cfg = null; }
+    if (cfg && cfg.c !== codigo) {
+      var pend = (await Core.fila()).length;
+      if (pend) { try { await Core.sincronizar(false); } catch (e) {} pend = (await Core.fila()).length; }
+      if (pend && !(await confirmar('Marcações não enviadas', 'Este celular tem ' + pend + ' marcação(ões) do código anterior (' + cfg.c + ') que ainda não chegaram na planilha. Se entrar com o novo código agora, elas se perdem. Conecte na internet e abra o app antes, ou toque em Entrar mesmo assim.', 'Entrar mesmo assim'))) {
+        await carregar(); pintar(); return;
+      }
+      await Core.limpar(); cfg = null;
+    }
     if (api && !/\/exec$/.test(api)) api = null;   // só vale o endereço publicado (/exec)
     await Core.put('cfg', { c: codigo, api: api || (cfg && cfg.api) || API_URL, dev: (cfg && cfg.dev) || uuid() });
     await carregar(); pintar();
