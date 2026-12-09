@@ -352,9 +352,9 @@
     wrap.appendChild = function (x) { return x ? _ap(x) : null; };
     var hr = new Date().getHours(), ola = hr < 12 ? 'Bom dia' : hr < 18 ? 'Boa tarde' : 'Boa noite';
     var idades = avs.map(function (av) {
-      var fs = CL.fases(S.boot.lotes, av.id, D), n = av.nome || '';
-      return fs.alojado ? n + ' ' + (CL.diffDays(D, fs.alojado.aloj) + 1) + 'º dia' : fs.apanha ? n + ' apanha/vazio' : n + ' sem lote';
-    }).join(' · ');
+      var fs = CL.fases(S.boot.lotes, av.id, D), num = String(av.nome || '').replace(/\D/g, ''), n = num ? 'Aviário ' + ('0' + num).slice(-2) : (av.nome || 'Aviário');
+      return h('span', null, n + ' - ' + (fs.alojado ? (CL.diffDays(D, fs.alojado.aloj) + 1) + 'º dia' : fs.apanha ? 'apanha/vazio' : 'sem lote'));
+    });
     wrap.appendChild(h('section', { class: 'heroi-bloco' },
       h('div', { class: 'avatar' }, ic('galinha')),
       h('div', { class: 'nome-nucleo' }, u.nome),
