@@ -1,7 +1,7 @@
 /* Checklist dos Aviários — app do celular (Material Design 3) */
 (function () {
   'use strict';
-  var VERSAO = 'v39';   // igual a window.VERSAO_PAGINA (index.html) e ao CACHE do sw.js
+  var VERSAO = 'v40';   // igual a window.VERSAO_PAGINA (index.html) e ao CACHE do sw.js
   var DIAS = ['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom'];
   var SEMANAL_PADRAO = '2026-12-16';
   var S = {
@@ -558,7 +558,7 @@
     else if (!r.lista.length) linha.appendChild(h('p', { class: 'dica-busca' }, 'Nenhum dia encontrado.'));
     var lim = agoraCerta();
     r.lista.forEach(function (d) {
-      var aberto = CL.janela(ctx(), u.id, 'diaria', d).fim >= lim;   // prazo de 24 h (o responsável só altera com "Corrigir")
+      var aberto = true;   // todos no mesmo azul
       var ok = concluidoEm(u, d);
       var rotData = d === t ? 'Hoje' : CL.br(d).slice(0, 5) + (d.slice(0, 4) !== ano ? '/' + d.slice(2, 4) : '');
       var rotSemana = d === t ? 'Hoje' : DIAS[CL.weekday(d)];
