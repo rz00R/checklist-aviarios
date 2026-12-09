@@ -5,13 +5,12 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" id="cor-tema" content="#F3F5F9">
 <script>
-window.VERSAO_PAGINA = 'v45';   /* tem que ser igual à VERSAO do app.js e ao CACHE do sw.js */
-/* Modo noite: segue o celular até a pessoa escolher no botão; a escolha fica salva neste aparelho */
+window.VERSAO_PAGINA = 'v46';   /* tem que ser igual à VERSAO do app.js e ao CACHE do sw.js */
+/* Modo noite: começa claro; a escolha do botão fica salva neste aparelho */
 (function () {
   var escolha = null; try { escolha = localStorage.getItem('tema'); } catch (e) {}
-  var mq = window.matchMedia ? matchMedia('(prefers-color-scheme: dark)') : null;
   function aplicar() {
-    var escuro = escolha ? escolha === 'escuro' : !!(mq && mq.matches);
+    var escuro = escolha === 'escuro';   // padrão: claro; só muda quando a pessoa toca no botão
     document.documentElement.setAttribute('data-tema', escuro ? 'escuro' : 'claro');
     var heroi = document.body && document.body.classList.contains('heroi');
     var m = document.getElementById('cor-tema'); if (m) m.setAttribute('content', heroi ? (escuro ? '#1A263D' : '#22324F') : escuro ? '#0E1320' : '#F3F5F9');
@@ -24,7 +23,6 @@ window.VERSAO_PAGINA = 'v45';   /* tem que ser igual à VERSAO do app.js e ao CA
     try { localStorage.setItem('tema', escolha); } catch (e) {}
     aplicar();
   };
-  if (mq) { var f = function () { if (!escolha) aplicar(); }; mq.addEventListener ? mq.addEventListener('change', f) : mq.addListener && mq.addListener(f); }
   aplicar();
   document.addEventListener('DOMContentLoaded', aplicar);
 })();
