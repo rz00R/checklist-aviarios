@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" id="cor-tema" content="#F3F5F9">
 <script>
-window.VERSAO_PAGINA = 'v37';   /* tem que ser igual à VERSAO do app.js e ao CACHE do sw.js */
+window.VERSAO_PAGINA = 'v38';   /* tem que ser igual à VERSAO do app.js e ao CACHE do sw.js */
 /* Modo noite: segue o celular até a pessoa escolher no botão; a escolha fica salva neste aparelho */
 (function () {
   var escolha = null; try { escolha = localStorage.getItem('tema'); } catch (e) {}
@@ -197,6 +197,7 @@ button.estado { border: 0; font: inherit; font-size: 13px; font-weight: 500; cur
 .cartao-dias .dias.datas .rd { display: inline; }
 .cartao-dias .dias.datas .rs { display: none; }
 .cartao-dias .dia b { white-space: nowrap; }
+.cartao-dias .dia b span { font: inherit; line-height: inherit; }
 .cartao-dias .dica-busca { margin: 4px 8px 8px; font-size: 14px; color: var(--on-surface-v); }
 .cartao-dias .dia .bola { width: 34px; height: 34px; border-radius: 50%; border: 2px solid var(--azul); display: grid; place-items: center; font-size: 14px; font-weight: 500; color: var(--on-surface); line-height: 1; }
 .cartao-dias .dia .bola .ic { width: 20px; height: 20px; }
