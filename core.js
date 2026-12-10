@@ -69,7 +69,7 @@ var Core = (function () {
       /* servidor novo (versão 4) guardou as contagens: tira as que não mudaram enquanto enviava */
       if (resumos.length && (j.versao || 1) >= 4) {
         var agoraRes = (await get('resumos')) || {};
-        resumos.forEach(function (x) { var k = x.u + '|' + x.d, a = agoraRes[k]; if (a && a.f === x.f && a.t === x.t) delete agoraRes[k]; });
+        resumos.forEach(function (x) { var k = x.u + '|' + x.d, a = agoraRes[k]; if (a && a.f === x.f && a.n === x.n && a.x === x.x && a.t === x.t) delete agoraRes[k]; });
         await put('resumos', agoraRes);
       }
       await put('recusados', rec.slice(-30));

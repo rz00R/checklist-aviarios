@@ -89,7 +89,7 @@ var CL = (function () {
     if (!FICHAS[op.f]) return { status: 'recusado', motivo: 'Ficha desconhecida', t: t };
     if (ctx.admin) return { status: 'correcao', motivo: '', t: t };
     if (op.f === 'conferido') return { status: 'recusado', motivo: 'Só o responsável confere', t: t };
-    if (op.f !== 'assinatura' && !ctx.itemExiste(op.f, op.i)) return { status: 'recusado', motivo: 'Item desconhecido', t: t };
+    if (op.f !== 'assinatura' && !ctx.itemExiste(op.f, String(op.i).replace(/#m$/, ''))) return { status: 'recusado', motivo: 'Item desconhecido', t: t };
     var j = janela(ctx, op.u, op.f, op.r);
     if (t < j.ini) return { status: 'recusado', motivo: 'Período ainda não começou', t: t };
     if (j.fim !== null && t > j.fim) return { status: 'recusado', motivo: 'Prazo de ' + PRAZO_H + ' h encerrado', t: t };
@@ -105,9 +105,11 @@ var CL = (function () {
     if (!a || reg.t > a.t || (reg.t === a.t && (reg.rc || 0) >= (a.rc || 0))) estado[k] = reg;
   }
 
-  /* '1' = feito; '2' = não se aplica no dia (conta como feito); '0' ou vazio = não feito */
+  /* '1' = feito; '2' = não se aplica no dia (conta como feito); '3' = não feito (com motivo, no item "id#m"); '0' ou vazio = em aberto */
   function marcado(v) { return v === 1 || v === '1' || v === true || v === 2 || v === '2'; }
   function naoSeAplica(v) { return v === 2 || v === '2'; }
+  function naoFeito(v) { return v === 3 || v === '3'; }
+  function respondido(v) { return marcado(v) || naoFeito(v); }
 
   /* Semana da ficha semanal (S1..S9) a partir da data de início da folha */
   function semanaDaFicha(inicio, D) {
@@ -122,7 +124,7 @@ var CL = (function () {
     DAY: DAY, PRAZO_H: PRAZO_H, FICHAS: FICHAS,
     dayStart: dayStart, dateStr: dateStr, addDays: addDays, diffDays: diffDays, weekday: weekday, mondayOf: mondayOf,
     br: br, lotesDa: lotesDa, fases: fases, prazoLote: prazoLote, janela: janela, validar: validar,
-    chave: chave, juntar: juntar, marcado: marcado, naoSeAplica: naoSeAplica, entregaDia: entregaDia, semanaDaFicha: semanaDaFicha, fimForno: fimForno
+    chave: chave, juntar: juntar, marcado: marcado, naoSeAplica: naoSeAplica, naoFeito: naoFeito, respondido: respondido, entregaDia: entregaDia, semanaDaFicha: semanaDaFicha, fimForno: fimForno
   };
 })();
 if (typeof module !== 'undefined') module.exports = CL;

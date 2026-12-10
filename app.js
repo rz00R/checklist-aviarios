@@ -1,7 +1,7 @@
 /* Checklist dos Aviários — app do celular (Material Design 3) */
 (function () {
   'use strict';
-  var VERSAO = 'v48';   // igual a window.VERSAO_PAGINA (index.html) e ao CACHE do sw.js
+  var VERSAO = 'v49';   // igual a window.VERSAO_PAGINA (index.html) e ao CACHE do sw.js
   var DIAS = ['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom'];
   var SEMANAL_PADRAO = '2026-12-16';
   var S = {
@@ -114,24 +114,35 @@
     var j = CL.janela(ctx(), u, f, r), agora = agoraCerta();
     return agora >= j.ini && (j.fim === null || agora <= j.fim);
   }
-  function progresso(u, ficha, ref) {
-    var t = 0, f = 0;
-    itensDa(ficha).forEach(function (x) { if (x.tipo !== 'check') return; t++; var v = val(u, ficha, ref, x.id); if (v && CL.marcado(v.v)) f++; });
-    return { t: t, f: f };
+  function progresso(u, ficha, ref) { return progressoItens([{ id: u, ref: ref }], ficha); }
+  /* "Não feito" só aparece quando a planilha já tem o código novo (versão 5); antes, o ciclo continua feito → não se aplica → vazio */
+  function comNaoFeito() { return S.versaoServidor >= 5; }
+  function motivoDe(alvo, ficha, x) { var m = val(alvo.id, ficha, alvo.ref, x.id + '#m'); return m ? String(m.v || '') : ''; }
+  /* Situação de um item somando os aviários/fornos: ok = feito, na = não se aplica, nf = não feito, '' = em aberto.
+     Não feito sem motivo escrito ainda conta como em aberto (semMotivo). */
+  function situacao(alvos, ficha, x) {
+    var vs = alvos.map(function (a) { var v = val(a.id, ficha, a.ref, x.id); return v ? String(v.v) : ''; });
+    var toque = vs.some(function (v) { return v !== '' && v !== '0'; });
+    if (!vs.every(function (v) { return CL.respondido(v); })) return { s: '', toque: toque };
+    if (vs.some(function (v) { return CL.naoFeito(v); })) return { s: 'nf', toque: true, semMotivo: !motivoDe(alvos[0], ficha, x).trim() };
+    return { s: vs.every(function (v) { return CL.naoSeAplica(v); }) ? 'na' : 'ok', toque: true };
   }
   function avsAtivos(u, ficha, D) {
     var avs = aviariosDe(u);
     return ficha === 'alojamento' ? avs.filter(function (av) { return CL.fases(S.boot.lotes, av.id, D).alojado; }) : avs;
   }
-  /* Conta por item: o item só conta como feito quando está marcado em todos os aviários/fornos */
+  /* Conta por item (somando os aviários/fornos). f = respondidas (feito, não se aplica ou não feito com motivo), de t.
+     ok/na/nf = quantas de cada; sm = não feitas ainda sem motivo; toque = alguma coisa já foi marcada na ficha */
   function progressoItens(alvos, ficha) {
-    var t = 0, f = 0;
-    if (!alvos.length) return { t: 0, f: 0 };
+    var p = { t: 0, f: 0, ok: 0, na: 0, nf: 0, sm: 0, toque: false };
+    if (!alvos.length) return p;
     itensDa(ficha).forEach(function (x) {
-      if (x.tipo !== 'check') return; t++;
-      if (alvos.every(function (a) { var v = val(a.id, ficha, a.ref, x.id); return v && CL.marcado(v.v); })) f++;
+      if (x.tipo !== 'check') return; p.t++;
+      var st = situacao(alvos, ficha, x); if (st.toque) p.toque = true;
+      if (!st.s) return;
+      p[st.s]++; if (st.semMotivo) p.sm++; else p.f++;
     });
-    return { t: t, f: f };
+    return p;
   }
   function progressoDuplo(u, ficha, D) {
     return progressoItens(avsAtivos(u, ficha, D).map(function (av) { return { id: av.id, ref: D }; }), ficha);
@@ -250,7 +261,7 @@
       el.appendChild(h('div', { class: 'faixa erro' }, ic('alerta', 'p'),
         h('div', { class: 'flex' }, h('b', null, rec.length + ' marcação(ões) não aceita(s)'),
           h('ul', null, rec.slice(-5).map(function (x) {
-            var item = it[x.op.f + '|' + x.op.i];
+            var item = it[x.op.f + '|' + String(x.op.i).replace(/#m$/, '')];
             return h('li', null, (item ? item.texto.slice(0, 60) : (CL.FICHAS[x.op.f] || {}).nome || x.op.f) + ' — ' + x.motivo);
           })),
           h('button', { class: 'btn texto', onclick: async function () { await Core.put('recusados', []); await carregar(); pintar(); } }, 'Entendi'))));
@@ -345,14 +356,20 @@
       if (!(m.p && m.p.t && m.p.f === m.p.t)) return m.pode || gestor();   // incompleta: some para o granjeiro quando o prazo acabou
       var t = ultimaMarca(m.uid, m.ficha, m.refs); return t && CL.dateStr(t) === D;
     });
-    var tf = 0, tt = 0;
-    cards.forEach(function (c) { if (c.dataset.t) { tf += +c.dataset.f; tt += +c.dataset.t; } });
+    var tf = 0, tt = 0, soma = { ok: 0, na: 0, nf: 0, sm: 0 }, emAberto = [];
+    cards.forEach(function (c) {
+      if (!c.dataset.t) return;
+      tf += +c.dataset.f; tt += +c.dataset.t;
+      ['ok', 'na', 'nf', 'sm'].forEach(function (k) { soma[k] += +c.dataset[k] || 0; });
+      if (+c.dataset.f < +c.dataset.t) emAberto.push(c.dataset.id);
+    });
     /* quando a última marcação deixa o dia em 100%, o dia é concluído sozinho */
     var chDia = u.id + '|' + D, antes = S.progDia[chDia], agora = tt ? tf / tt : 0, asn = val(u.id, 'assinatura', D, 'ok');
     S.progDia[chDia] = agora;
     /* contagem do dia para a aba Dias da planilha: só de quem acabou de marcar neste celular */
     if (tt && Date.now() - (S.marcouEm || 0) < 5000 && !(S.boot && S.boot.papel === 'consulta')) {
-      if (S.resumoVisto[chDia] !== tf + '/' + tt) { S.resumoVisto[chDia] = tf + '/' + tt; S.resumos[chDia] = { u: u.id, d: D, f: tf, t: tt }; Core.put('resumos', S.resumos); }
+      var assin = [soma.ok, soma.na, soma.nf, tt].join('/');
+      if (S.resumoVisto[chDia] !== assin) { S.resumoVisto[chDia] = assin; S.resumos[chDia] = { u: u.id, d: D, f: soma.ok, n: soma.na, x: soma.nf, t: tt }; Core.put('resumos', S.resumos); }
     }
     if (tt && agora === 1 && antes !== undefined && antes < 1 && Date.now() - (S.marcouEm || 0) < 5000 && !(asn && CL.marcado(asn.v)) && podeConcluir(u, D))
       setTimeout(function () { marcar(u.id, 'assinatura', D, 'ok', 1); }, 0);
@@ -381,7 +398,7 @@
       us.length > 1 ? h('select', { class: 'campo', 'aria-label': 'Núcleo', onchange: function (e) { S.unidade = e.target.value; S.diasAncora = null; e.target.blur(); pintar(); } },
         us.map(function (x) { return h('option', { value: x.id, selected: x.id === u.id }, x.nome); })) : h('h2', { class: 'titulo-l' }, u.nome),
       modoAdmin && admin() ? h('label', { class: 'troca' }, h('input', { type: 'checkbox', checked: S.corrigir, onchange: function (e) { S.corrigir = e.target.checked; pintar(); } }), h('span', { class: 'switch' }), 'Corrigir') : null));
-    wrap.appendChild(faixaDia(u, D, tf, tt));
+    wrap.appendChild(faixaDia(u, D, tf, tt, emAberto, soma.sm));
     if (S.ficha === '*') {
       wrap.appendChild(h('div', { class: 'resumo' }, avs.map(function (av) { return blocoAviario(av, D); })));
       wrap.appendChild(h('div', { class: 'tit-fichas' }, h('span', null, D === hoje() ? 'Fichas de hoje' : 'Fichas de ' + CL.br(D).slice(0, 5)),
@@ -400,7 +417,7 @@
     function olhar(k, t, v) {
       var p = k.split('|'); if (p[1] !== ficha || refs.indexOf(p[2]) < 0) return;
       if (p[0] !== uid && p[0].indexOf(uid + ':') !== 0) return;
-      if (CL.marcado(v) && t > max) max = t;
+      if (CL.respondido(v) && t > max) max = t;
     }
     Object.keys(S.estado).forEach(function (k) { var e = S.estado[k]; olhar(k, e.t, e.v); });
     Object.keys(S.fila).forEach(function (k) { var o = S.fila[k]; olhar(k, o.t, o.v); });
@@ -414,11 +431,24 @@
 
   /* Bloco (atalho) de uma ficha na tela inicial */
   function bloco(c) {
-    var m = c._m, p = m.p, completo = m.feito || (p && p.t && p.f === p.t);
-    var linha = m.linha || (p && p.t ? p.f + ' de ' + p.t : (m.textoNum || (m.ficha === 'racao' ? 'Registrar entrega' : m.sub || '')));
-    return h('button', { class: 'bloco' + (completo ? ' feito' : '') + ' ficha-' + m.ficha, 'data-id': c.dataset.id, onclick: function () { navegar({ ficha: c.dataset.id }); } },
+    var m = c._m, p = m.p, completo = m.feito || (p && p.t && p.f === p.t), info;
+    if (p && p.t) {
+      /* ficha com tarefas: nada marcado ainda = só o nome; depois, feitas ✓ · não se aplica ⛔ · não feitas ✕ e a barra do andamento */
+      if (p.toque) {
+        var pct = function (n) { return (100 * n / p.t).toFixed(2) + '%'; };
+        info = [h('span', { class: 'contas' },
+          h('span', { class: 'cnt ok' + (p.ok ? '' : ' zero') }, h('i', null, ic('check')), p.ok),
+          h('span', { class: 'cnt na' + (p.na ? '' : ' zero') }, h('i', null, ic('menos')), p.na),
+          h('span', { class: 'cnt nf' + (p.nf ? '' : ' zero') }, h('i', null, ic('fechar')), p.nf)),
+          h('span', { class: 'pr seg' }, h('i', { class: 'ok', style: 'width:' + pct(p.ok) }), h('i', { class: 'na', style: 'width:' + pct(p.na) }), h('i', { class: 'nf', style: 'width:' + pct(p.nf) }))];
+      } else info = null;
+    } else info = h('small', null, m.linha || m.textoNum || (m.ficha === 'racao' ? 'Registrar entrega' : m.sub || ''));
+    if (m.linha && p && p.t) info = h('small', null, m.linha);
+    var rotulo = p && p.t ? m.titulo + ': ' + p.ok + ' feitas, ' + p.na + ' não se aplica, ' + p.nf + ' não feitas, de ' + p.t : null;
+    return h('button', { class: 'bloco' + (completo ? ' feito' : '') + ' ficha-' + m.ficha, 'data-id': c.dataset.id, 'data-prog': p && p.t ? p.f + ' de ' + p.t : null, 'aria-label': rotulo,
+      onclick: function () { navegar({ ficha: c.dataset.id }); } },
       h('span', { class: 'circ' }, ic(completo ? 'check' : ICONE_FICHA[m.ficha] || 'nota')),
-      h('span', { class: 'tx' }, h('b', { class: 'tt' }, m.titulo), h('small', null, linha)));
+      h('span', { class: 'tx' }, h('b', { class: 'tt' }, m.titulo), info));
   }
 
   /* Tela de uma ficha: cabeçalho com voltar + o cartão aberto */
@@ -458,7 +488,7 @@
   /* Faixa azul: andamento do dia e botão de concluir */
   function podeConcluir(u, D) { return (gestor() ? admin() && S.corrigir : true) && editavel(u.id, 'assinatura', D); }
 
-  function faixaDia(u, D, tf, tt) {
+  function faixaDia(u, D, tf, tt, emAberto, semMotivo) {
     var v = val(u.id, 'assinatura', D, 'ok'), feito = v && CL.marcado(v.v), pode = podeConcluir(u, D), acao = null, tit;
     if (feito) {
       tit = v.pend ? 'Concluído · aguardando envio' : 'Dia concluído' + (gestor() && v.por ? ' por ' + primeiroNome(v.por) : '') + ' às ' + hora(v.t);
@@ -469,12 +499,43 @@
       var vencido = CL.janela(ctx(), u.id, 'assinatura', D).fim < agoraCerta();
       tit = pode ? 'Falta concluir o dia' : vencido ? 'Prazo encerrado — dia não concluído' : 'Dia ainda não concluído';
       if (pode) acao = h('button', { class: 'acao', onclick: function () {
-        var p = progressoDuplo(u, 'diaria', D);
-        dialogo('Concluir o dia ' + CL.br(D).slice(0, 5) + '?', p.f < p.t ? 'Ainda faltam ' + (p.t - p.f) + ' item(ns) na ficha diária. Concluir mesmo assim?' : 'Isso registra que você terminou as fichas de hoje.', null, 'Concluir', function () { marcar(u.id, 'assinatura', D, 'ok', 1); });
+        var falta = tt - tf, concluir = function () { marcar(u.id, 'assinatura', D, 'ok', 1); };
+        if (!comNaoFeito()) {   // planilha ainda no código antigo: como era antes
+          var p = progressoDuplo(u, 'diaria', D);
+          dialogo('Concluir o dia ' + CL.br(D).slice(0, 5) + '?', p.f < p.t ? 'Ainda faltam ' + (p.t - p.f) + ' item(ns) na ficha diária. Concluir mesmo assim?' : 'Isso registra que você terminou as fichas de hoje.', null, 'Concluir', concluir);
+          return;
+        }
+        if (falta > 0) {
+          var msg = falta === 1 ? 'Há 1 tarefa em aberto' : 'Há ' + falta + ' tarefas em aberto';
+          if (semMotivo) msg += semMotivo === falta ? (falta === 1 ? ' (falta escrever o motivo)' : ' (falta escrever os motivos)') : ' (' + semMotivo + ' sem motivo)';
+          pulsar(emAberto);
+          if (gestor()) { dialogo(msg, 'Concluir o dia mesmo assim? (correção do responsável)', null, 'Concluir', concluir); return; }
+          avisoRapido(msg + '. Marque cada uma como feita, não se aplica ou não feita.');
+          return;
+        }
+        dialogo('Concluir o dia ' + CL.br(D).slice(0, 5) + '?', 'Isso registra que você terminou as fichas de hoje.', null, 'Concluir', concluir);
       } }, 'Concluir', ic('seta2', 'p'));
     }
     return h('div', { class: 'faixa-dia' + (feito ? ' feito' : '') },
       h('div', { class: 'tx' }, h('small', null, ic(feito ? 'feitoTudo' : 'relogio', 'p'), (D === hoje() ? 'Hoje' : CL.br(D).slice(0, 5)) + ' · ' + tf + ' de ' + tt + ' itens'), h('b', null, tit)), acao);
+  }
+
+  /* Aviso rápido na parte de baixo da tela (some sozinho) */
+  function avisoRapido(texto) {
+    var el = document.getElementById('aviso-rapido');
+    if (!el) { el = h('div', { id: 'aviso-rapido', role: 'status', 'aria-live': 'polite' }); document.body.appendChild(el); }
+    el.textContent = ''; el.appendChild(h('span', null, ic('alerta', 'p'), texto));
+    el.className = 'mostra';
+    clearTimeout(avisoRapido.t); avisoRapido.t = setTimeout(function () { el.className = ''; }, 4200);
+  }
+  /* Faz piscar 2 vezes os cards (blocos da tela inicial ou fichas da lista) que ainda têm tarefa em aberto */
+  function pulsar(ids) {
+    var els = [].filter.call(document.querySelectorAll('.bloco, details.card'), function (e) { return ids.indexOf(e.dataset.id) >= 0; });
+    if (!els.length) return;
+    var r = els[0].getBoundingClientRect();
+    if (r.top < 0 || r.bottom > window.innerHeight) els[0].scrollIntoView({ behavior: 'smooth', block: 'center' });
+    els.forEach(function (e) { e.classList.remove('pulsa'); void e.offsetWidth; e.classList.add('pulsa'); });
+    setTimeout(function () { els.forEach(function (e) { e.classList.remove('pulsa'); }); }, 1700);
   }
 
   function blocoAviario(av, D) {
@@ -637,28 +698,49 @@
   /* alvos: [{id, nome, ref}] — um por aviário ou por forno */
   function itemDuplo(alvos, ficha, x) {
     var vs = alvos.map(function (a) { return val(a.id, ficha, a.ref, x.id); });
-    var ok = vs.map(function (v) { return !!(v && CL.marcado(v.v)); });
-    var na = vs.map(function (v) { return !!(v && CL.naoSeAplica(v.v)); });
+    var sv = vs.map(function (v) { return v ? String(v.v) : ''; });
+    var ok = sv.map(function (v) { return CL.marcado(v); });          // feito ou não se aplica
+    var na = sv.map(function (v) { return CL.naoSeAplica(v); });
+    var nf = sv.map(function (v) { return CL.naoFeito(v); });
     var pd = alvos.map(function (a) { return editavel(a.id, ficha, a.ref); });
-    var pode = pd.some(Boolean), todos = ok.every(Boolean), algum = ok.some(Boolean), todosNa = na.every(Boolean);
-    /* toque: vazio → feito (✓) → não se aplica hoje (⛔) → vazio */
-    var proximo = todosNa ? 0 : todos ? 2 : 1;
-    var ultimo = vs.filter(function (v, i) { return v && (ok[i] || v.pend); }).sort(function (a, b) { return (b.pend ? 1 : 0) - (a.pend ? 1 : 0) || b.t - a.t; })[0];
+    var pode = pd.some(Boolean), todos = ok.every(Boolean), todosNa = na.every(Boolean), todosNf = nf.every(Boolean);
+    var algumResp = sv.some(function (v) { return CL.respondido(v); }), algumNf = nf.some(Boolean);
+    var tudoResp = sv.every(function (v) { return CL.respondido(v); });
+    var nfOk = comNaoFeito();
+    /* toque: vazio → feito (✓) → não se aplica hoje (⛔) → não feito (✕) → vazio */
+    var proximo = todosNf ? 0 : todosNa ? (nfOk ? 3 : 0) : todos ? 2 : 1;
+    function proxDe(i) { return nf[i] ? 0 : na[i] ? (nfOk ? 3 : 0) : ok[i] ? 2 : 1; }
+    var ultimo = vs.filter(function (v, i) { return v && (CL.respondido(sv[i]) || v.pend); }).sort(function (a, b) { return (b.pend ? 1 : 0) - (a.pend ? 1 : 0) || b.t - a.t; })[0];
     function alterna(lista, v) {
       lista = lista.filter(function (a) { return pd[alvos.indexOf(a)]; });
       if (lista.length) marcarVarios(lista.map(function (a) { return { u: a.id, f: ficha, r: a.ref, i: x.id, v: v }; }));
     }
+    var cls = todosNf ? ' nf' : todosNa ? ' na' : todos ? ' on' : algumResp ? ' meio' : '';
+    var icone = todosNf ? 'fechar' : todosNa ? 'menos' : todos ? 'check' : 'menos';
+    var rotulos = ['Desmarcar', 'Marcar feito', 'Não se aplica hoje', 'Não feito'];
     var nomes = alvos.length > 1 || alvos[0].nome;
-    return h('div', { class: 'item dup' + (todos ? ' ok' : '') + (pode ? '' : ' bloq') },
-      h('button', { class: 'cb-btn', type: 'button', disabled: !pode, 'aria-label': ['Desmarcar', 'Marcar', 'Não se aplica hoje'][proximo] + ' (todos)', onclick: function () { alterna(alvos, proximo); } },
-        h('span', { class: 'cb' + (todosNa ? ' na' : todos ? ' on' : algum ? ' meio' : '') }, ic(todosNa ? 'menos' : algum && !todos ? 'menos' : 'check'))),
+    return h('div', { class: 'item dup' + (todos && !algumNf ? ' ok' : '') + (algumNf && tudoResp ? ' com-nf' : '') + (pode ? '' : ' bloq'), 'data-item': x.id },
+      h('button', { class: 'cb-btn', type: 'button', disabled: !pode, 'aria-label': rotulos[proximo] + ' (todos)', onclick: function () { alterna(alvos, proximo); } },
+        h('span', { class: 'cb' + cls }, ic(icone))),
       h('div', { class: 'txt' },
         h('span', { class: 'rot', onclick: function () { alterna(alvos, proximo); } }, x.texto),
         nomes ? h('div', { class: 'pavs' }, alvos.map(function (a, i) {
-          return h('button', { class: 'pav' + (ok[i] ? ' on' : '') + (na[i] ? ' na' : ''), type: 'button', disabled: !pd[i], 'aria-pressed': ok[i] ? 'true' : 'false', title: na[i] ? 'Não se aplica hoje' : '',
-            onclick: function () { alterna([a], na[i] ? 0 : ok[i] ? 2 : 1); } }, ok[i] ? ic(na[i] ? 'proibido' : 'check') : null, a.nome || 'Feito');
+          return h('button', { class: 'pav' + (nf[i] ? ' nf' : ok[i] ? ' on' : '') + (na[i] ? ' na' : ''), type: 'button', disabled: !pd[i], 'aria-pressed': ok[i] ? 'true' : 'false',
+            title: nf[i] ? 'Não feito' : na[i] ? 'Não se aplica hoje' : '',
+            onclick: function () { alterna([a], proxDe(i)); } }, nf[i] ? ic('fechar') : ok[i] ? ic(na[i] ? 'proibido' : 'check') : null, a.nome || 'Feito');
         })) : null,
-        ultimo ? meta(ultimo) : null));
+        ultimo ? meta(ultimo) : null,
+        algumNf ? campoMotivo(alvos[0], ficha, x, pode) : null));
+  }
+
+  /* Motivo obrigatório quando a tarefa foi marcada como não feita */
+  function campoMotivo(alvo, ficha, x, pode) {
+    var atual = motivoDe(alvo, ficha, x);
+    return h('label', { class: 'motivo' + (atual.trim() ? '' : ' falta') },
+      h('span', null, ic('fechar', 'p'), 'Por que não foi feito? *'),
+      h('input', { type: 'text', class: 'campo', maxlength: 200, value: atual, disabled: !pode, placeholder: 'Escreva o motivo',
+        onclick: function (e) { e.stopPropagation(); },
+        onchange: function (e) { var v = e.target.value.trim(); if (v !== atual.trim()) { atual = v; marcar(alvo.id, ficha, alvo.ref, x.id + '#m', v, true); } } }));
   }
 
   /* Fornos: 2 por aviário, só dos aviários em aquecimento no dia */
@@ -727,7 +809,7 @@
       gestor() && (admin() || conferido) ? h('div', { class: 'conf' }, conferido
         ? [ic('feitoTudo'), 'Conferido por ' + primeiroNome(conf.por) + ' em ' + dataHora(conf.t), admin() ? h('button', { class: 'btn texto', onclick: function () { marcar(u.id, 'conferido', ficha + '@' + ref, 'ok', 0); } }, 'Desfazer') : null]
         : h('button', { class: 'btn texto', onclick: function () { marcar(u.id, 'conferido', ficha + '@' + ref, 'ok', 1); } }, ic('feitoTudo'), 'Marcar como conferido')) : null);
-    if (comAnel) { det.dataset.f = p.f; det.dataset.t = p.t; }
+    if (comAnel) { det.dataset.f = p.f; det.dataset.t = p.t; det.dataset.ok = p.ok; det.dataset.na = p.na; det.dataset.nf = p.nf; det.dataset.sm = p.sm; }
     det.dataset.id = id; det._m = { titulo: titulo, sub: sub, p: p, ficha: ficha, textoNum: textoNum, uid: u.id, refs: [ref], pode: pode };
     if (completo && S.voltarAo === id) { S.voltarAo = null; if (S.ficha === id) setTimeout(function () { if (S.ficha === id) navegar({ ficha: null }); }, 900); }
     if (!completo && S.ficha === id) S.voltarAo = id;
@@ -737,10 +819,11 @@
 
   function meta(v) {
     if (!v) return null;
-    if (v.pend) return h('span', { class: 'meta pend' }, ic('sync'), 'Aguardando envio' + (CL.naoSeAplica(v.v) ? ' · não se aplica hoje' : ''));
+    if (v.pend) return h('span', { class: 'meta pend' }, ic('sync'), 'Aguardando envio' + (CL.naoSeAplica(v.v) ? ' · não se aplica hoje' : CL.naoFeito(v.v) ? ' · não feito' : ''));
     var p = [dataHora(v.t)];
     if (v.por && gestor()) p.push(primeiroNome(v.por));
     if (CL.naoSeAplica(v.v)) p.push('não se aplica hoje');
+    if (CL.naoFeito(v.v)) p.push('não feito');
     if (v.s === 'atrasado') p.push('enviada depois');
     if (v.s === 'correcao') p.push('correção');
     return h('span', { class: 'meta' }, ic('relogio'), p.join(' · '));
@@ -751,11 +834,15 @@
     var salvar = function (novo, adiar) { if (String(novo) !== String(atual)) { atual = novo; marcar(u.id, ficha, ref, x.id, novo, adiar); } };
     if (x.tipo === 'aviso') return h('div', { class: 'aviso' }, ic('alerta'), h('div', { class: 'txt-aviso' }, h('span', { class: 'lin-aviso' }, x.texto)));
     if (x.tipo === 'check') {
-      var ok = CL.marcado(atual), naoAplica = CL.naoSeAplica(atual);
-      return h('label', { class: 'item' + (ok ? ' ok' : '') + (pode ? '' : ' bloq') },
-        h('input', { type: 'checkbox', checked: ok, disabled: !pode, onchange: function () { marcar(u.id, ficha, ref, x.id, naoAplica ? 0 : ok ? 2 : 1); } }),
-        h('span', { class: 'cb' + (naoAplica ? ' na' : '') }, ic(naoAplica ? 'menos' : 'check')),
-        h('span', { class: 'txt' }, x.texto, ok || (v && v.pend) ? meta(v) : null));
+      var ok = CL.marcado(atual), naoAplica = CL.naoSeAplica(atual), nfeito = CL.naoFeito(atual);
+      /* toque: vazio → feito → não se aplica → não feito → vazio */
+      var prox = nfeito ? 0 : naoAplica ? (comNaoFeito() ? 3 : 0) : ok ? 2 : 1;
+      return h('div', { class: 'item-campo', 'data-item': x.id },
+        h('label', { class: 'item' + (ok ? ' ok' : '') + (nfeito ? ' com-nf' : '') + (pode ? '' : ' bloq') },
+          h('input', { type: 'checkbox', checked: ok, disabled: !pode, onchange: function () { marcar(u.id, ficha, ref, x.id, prox); } }),
+          h('span', { class: 'cb' + (naoAplica ? ' na' : nfeito ? ' nf' : '') }, ic(naoAplica ? 'menos' : nfeito ? 'fechar' : 'check')),
+          h('span', { class: 'txt' }, x.texto, ok || nfeito || (v && v.pend) ? meta(v) : null)),
+        nfeito ? campoMotivo({ id: u.id, ref: ref }, ficha, x, pode) : null);
     }
     var input;
     if (x.tipo === 'texto') input = h('textarea', { class: 'campo', rows: 2, maxlength: 1000, disabled: !pode, placeholder: 'Escreva aqui (opcional)', onchange: function (e) { salvar(e.target.value.trim(), true); } }, atual);
@@ -836,6 +923,14 @@
       });
       [D, ontem, CL.addDays(D, -2)].forEach(function (d) {
         itensDa('diaria').forEach(function (x) { if (x.tipo !== 'texto') return; var v = val(u.id, 'diaria', d, x.id); if (v && v.v) ocorr.push({ d: CL.br(d).slice(0, 5), t: v.v }); });
+        /* tarefas marcadas como não feitas, com o motivo */
+        ['diaria', 'alojamento'].forEach(function (f) {
+          var alvos = avsAtivos(u, f, d).map(function (av) { return { id: av.id, ref: d }; }); if (!alvos.length) return;
+          itensDa(f).forEach(function (x) {
+            if (x.tipo !== 'check' || situacao(alvos, f, x).s !== 'nf') return;
+            ocorr.push({ d: CL.br(d).slice(0, 5), t: 'Não feito — ' + x.texto + ': ' + (motivoDe(alvos[0], f, x).trim() || '(sem motivo)'), nf: true });
+          });
+        });
       });
       function bloco(d, rot) {
         var a = val(u.id, 'assinatura', d, 'ok'), linhas = [['Ficha diária', progressoDuplo(u, 'diaria', d)]];
@@ -973,7 +1068,29 @@
     var I = S.imp, est = I.dados.est, u = I.u, un = S.boot.unidades.filter(function (x) { return x.id === u; })[0];
     var UK = u, AVN = '';
     var vv = function (f, r, i) { return est[CL.chave(UK, f, r, i)] || null; };
-    var marca = function (f, r, i) { var v = vv(f, r, i); return v && CL.marcado(v.v) ? (CL.naoSeAplica(v.v) ? 'N/A' : '✓') : ''; };
+    var sinal = function (v) { return !v ? '' : CL.naoFeito(v.v) ? 'X' : CL.naoSeAplica(v.v) ? 'N/A' : CL.marcado(v.v) ? '✓' : ''; };
+    var marca = function (f, r, i) { return sinal(vv(f, r, i)); };
+    /* tarefas não feitas, com o motivo (vão no quadro de ocorrências da folha) */
+    var motivoEst = function (f, r, i) {
+      var fim = '|' + f + '|' + r + '|' + i + '#m', m = null;
+      Object.keys(est).forEach(function (k) { if (k.slice(-fim.length) === fim && est[k].v && (!m || est[k].t > m.t)) m = est[k]; });
+      return m ? m.v : '';
+    };
+    function naoFeitos(f, refs, rots, idsDe, prefixo) {
+      var out = [];
+      refs.forEach(function (r, k) {
+        if (r === null || r === undefined) return;
+        var ids = idsDe(r); if (!ids.length) return;
+        itensDa(f).forEach(function (x) {
+          if (x.tipo !== 'check') return;
+          if (!ids.some(function (id) { var v = est[CL.chave(id, f, r, x.id)]; return v && CL.naoFeito(v.v); })) return;
+          var m = motivoEst(f, r, x.id);
+          out.push(h('div', null, h('b', null, rots[k] + ': '), 'Não feito' + (prefixo || '') + ' — ' + x.texto + (m ? '. Motivo: ' + m : '')));
+        });
+      });
+      return out;
+    }
+    function quadroNaoFeitos(linhas) { return linhas.length ? h('div', { class: 'pocorr' }, h('b', null, 'TAREFAS NÃO FEITAS'), linhas) : null; }
     var out = [];
     function quem(fichas) {
       var n = {};
@@ -1013,8 +1130,8 @@
         var v = vv(f, ref, x.id);
         if (x.tipo === 'aviso') return t.appendChild(h('tr', null, h('td', { colspan: 4, class: 'paviso' }, x.texto)));
         if (x.tipo !== 'check') return;
-        var ok = v && CL.marcado(v.v);
-        t.appendChild(h('tr', null, h('td', { class: 'c' }, ok ? (CL.naoSeAplica(v.v) ? 'N/A' : '✓') : ''), h('td', null, x.texto), h('td', { class: 'c', style: 'font-size:7pt;font-weight:400;color:#000' }, ok ? dataHora(v.t) : ''), h('td', { class: 'c', style: 'font-size:7pt;font-weight:400;color:#000' }, ok ? primeiroNome(v.por) : '')));
+        var ok = v && CL.respondido(v.v);
+        t.appendChild(h('tr', null, h('td', { class: 'c' }, sinal(v)), h('td', null, x.texto), h('td', { class: 'c', style: 'font-size:7pt;font-weight:400;color:#000' }, ok ? dataHora(v.t) : ''), h('td', { class: 'c', style: 'font-size:7pt;font-weight:400;color:#000' }, ok ? primeiroNome(v.por) : '')));
       });
       return t;
     }
@@ -1022,23 +1139,29 @@
       var c = null; chaves.forEach(function (k) { var v = est[CL.chave(UK, 'conferido', k, 'ok')]; if (v && CL.marcado(v.v) && (!c || v.t > c.t)) c = v; });
       return c ? c.por + ' · ' + dataHora(c.t) : '';
     }
-    function textos(f, refs, rots, titulo, min) {
+    function textos(f, refs, rots, titulo, min, extra) {
       var linhas = [];
       itensDa(f).filter(function (x) { return x.tipo === 'texto'; }).forEach(function (x) {
         refs.forEach(function (r, k) { var v = vv(f, r, x.id); if (v && v.v) linhas.push(h('div', null, h('b', null, rots[k] + ': '), v.v)); });
       });
+      linhas = linhas.concat(extra || []);
       while (linhas.length < (min || 4)) linhas.push(h('div', null, ''));
       return h('div', { class: 'pocorr' }, h('b', null, titulo), linhas);
     }
 
     function porAviario(f, d, x) {
       var avs = avsAtivos(un, f, d); if (!avs.length) return '—';
-      var feitos = avs.filter(function (av) { var v = est[CL.chave(av.id, f, d, x.id)]; return v && CL.marcado(v.v); });
-      if (avs.every(function (av) { var v = est[CL.chave(av.id, f, d, x.id)]; return v && CL.naoSeAplica(v.v); })) return 'N/A';
-      if (feitos.length === avs.length) return '✓';
-      return feitos.map(function (av) { return (av.nome || '').replace(/\D/g, ''); }).join(' ');
+      var vs = avs.map(function (av) { return est[CL.chave(av.id, f, d, x.id)]; });
+      return celulaVarios(vs, avs.map(function (av) { return (av.nome || '').replace(/\D/g, ''); }));
     }
-    var legenda = '✓ = feito nos dois aviários · 1 ou 2 = feito só no aviário 1 ou 2 · N/A = não se aplica no dia';
+    /* uma célula para vários aviários/fornos: ✓ todos feitos · N/A · X todos não feitos · senão "1 X2" (feito no 1, não feito no 2) */
+    function celulaVarios(vs, nums) {
+      if (vs.every(function (v) { return v && CL.naoSeAplica(v.v); })) return 'N/A';
+      if (vs.every(function (v) { return v && CL.naoFeito(v.v); })) return 'X';
+      if (vs.every(function (v) { return v && CL.marcado(v.v); })) return '✓';
+      return vs.map(function (v, i) { return v && CL.naoFeito(v.v) ? 'X' + nums[i] : v && CL.marcado(v.v) ? nums[i] : ''; }).filter(Boolean).join(' ');
+    }
+    var legenda = '✓ = feito nos dois aviários · 1 ou 2 = feito só no aviário 1 ou 2 · N/A = não se aplica no dia · X = não feito';
     if (I.tipo === 'semana') {
       var seg = I.dados.q.de, ds = [], rot = [];
       for (var k = 0; k < 7; k++) { ds.push(CL.addDays(seg, k)); rot.push(DIAS[k]); }
@@ -1048,7 +1171,9 @@
       var concl = ds.map(function (d) { var a = vv('assinatura', d, 'ok'); return a && CL.marcado(a.v) ? primeiroNome(a.por) : ''; }).filter(Boolean);
       out.push(h('section', { class: 'pfolha' }, cab('FICHA DIÁRIA — MARCAR TODO DIA', legenda, Object.keys(lotesSem).join(' e '), periodo, ['diaria', 'assinatura']),
         tabelaDias('diaria', ds, rot, [linhaPor('Dia concluído', 'assinatura', ds, 'ok')], porAviario),
-        textos('diaria', ds, ds.map(function (d, i) { return DIAS[i] + ' ' + CL.br(d).slice(0, 5); }), 'OCORRÊNCIAS / NÃO CONFORMIDADES DA SEMANA', 3),
+        textos('diaria', ds, ds.map(function (d, i) { return DIAS[i] + ' ' + CL.br(d).slice(0, 5); }), 'OCORRÊNCIAS / NÃO CONFORMIDADES DA SEMANA', 3,
+          naoFeitos('diaria', ds, ds.map(function (d, i) { return DIAS[i] + ' ' + CL.br(d).slice(0, 5); }), function (d) { return avsAtivos(un, 'diaria', d).map(function (av) { return av.id; }); })
+            .concat(naoFeitos('alojamento', ds, ds.map(function (d, i) { return DIAS[i] + ' ' + CL.br(d).slice(0, 5); }), function (d) { return avsAtivos(un, 'alojamento', d).map(function (av) { return av.id; }); }, ' (alojamento)'))),
         assin(Array.from(new Set(concl)).join(', '), conferente(ds.map(function (d) { return 'diaria@' + d; })))));
       var colsA = ds.map(function (d) { return avsAtivos(un, 'alojamento', d).length ? d : null; });
       if (colsA.some(Boolean)) out.push(h('section', { class: 'pfolha' }, cab('FICHA DIÁRIA — MARCAR TODO DIA DURANTE O ALOJAMENTO', legenda, Object.keys(lotesSem).join(' e '), periodo, ['alojamento']),
@@ -1059,41 +1184,41 @@
       out.push(h('section', { class: 'pfolha' }, cab('TESTE DE MOTORES — MARCAR UMA VEZ POR SEMANA', 'Uma coluna por semana do lote. Uma folha cobre o lote inteiro.', '', CL.br(CL.addDays(ms[0], 2)) + ' até ' + CL.br(CL.addDays(ms[8], 2)), ['semanal']),
         tabelaDias('semanal', ms, rs, [h('tr', { class: 'pass' }, h('td', null, 'Quarta-feira'), ms.map(function (m) { return h('td', { class: 'c' }, CL.br(CL.addDays(m, 2)).slice(0, 5)); }))]),
         itensDa('semanal').filter(function (x) { return x.tipo === 'aviso'; }).map(function (x) { return h('div', { class: 'paviso' }, x.texto); }),
+        quadroNaoFeitos(naoFeitos('semanal', ms, rs, function () { return [UK]; })),
         assin(quem(['semanal']), conferente(ms.map(function (m) { return 'semanal@' + m; })))));
     } else if (I.tipo === 'forno') {
       AVN = I.av.split(':')[1] || '';
       var celF = function (f, ref, x) {
-        var feitos = FORNOS.filter(function (F) { var v = est[CL.chave(I.av + ':' + F, f, ref, x.id)]; return v && CL.marcado(v.v); });
-        if (FORNOS.every(function (F) { var v = est[CL.chave(I.av + ':' + F, f, ref, x.id)]; return v && CL.naoSeAplica(v.v); })) return 'N/A';
-        return feitos.length === FORNOS.length ? '✓' : feitos.map(function (F) { return F.slice(1); }).join(' ');
+        return celulaVarios(FORNOS.map(function (F) { return est[CL.chave(I.av + ':' + F, f, ref, x.id)]; }), FORNOS.map(function (F) { return F.slice(1); }));
       };
       var listaF = function (f, ref, titulo) {
         var t = h('table', { class: 'ptab' }, h('tr', null, h('th', { class: 'c' }, '✓'), h('th', null, titulo), h('th', { class: 'c', style: 'width:62px' }, 'Quando'), h('th', { class: 'c', style: 'width:56px' }, 'Quem')));
         itensDa(f).forEach(function (x) {
           if (x.tipo !== 'check') return;
-          var ult = null; FORNOS.forEach(function (F) { var v = est[CL.chave(I.av + ':' + F, f, ref, x.id)]; if (v && CL.marcado(v.v) && (!ult || v.t > ult.t)) ult = v; });
+          var ult = null; FORNOS.forEach(function (F) { var v = est[CL.chave(I.av + ':' + F, f, ref, x.id)]; if (v && CL.respondido(v.v) && (!ult || v.t > ult.t)) ult = v; });
           t.appendChild(h('tr', null, h('td', { class: 'c' }, celF(f, ref, x)), h('td', null, x.texto), h('td', { class: 'c', style: 'font-size:7pt;font-weight:400;color:#000' }, ult ? dataHora(ult.t) : ''), h('td', { class: 'c', style: 'font-size:7pt;font-weight:400;color:#000' }, ult ? primeiroNome(ult.por) : '')));
         });
         return t;
       };
-      var L = I.dados.lote, dd = [], rr = [];
+      var L = I.dados.lote, dd = [], rr = [], idsF = function () { return FORNOS.map(function (F) { return I.av + ':' + F; }); };
       for (var d = I.dados.q.de; d <= I.dados.q.ate; d = CL.addDays(d, 1)) { dd.push(d); rr.push(DIAS[CL.weekday(d)].toUpperCase()); }
       out.push(h('section', { class: 'pfolha largo' }, cab('FICHA DO FORNO — FASE DE AQUECIMENTO', 'Usar apenas enquanto o forno estiver em operação.', L.lote, CL.br(dd[0]) + ' até ' + CL.br(dd[dd.length - 1]), ['forno_inicio', 'forno', 'forno_fim']),
         itensDa('forno_inicio').filter(function (x) { return x.tipo === 'aviso'; }).map(function (x) { return h('div', { class: 'paviso' }, x.texto); }),
-        h('div', { class: 'psubt' }, '✓ = feito nos dois fornos · 1 ou 2 = feito só no forno 1 ou 2'),
+        h('div', { class: 'psubt' }, '✓ = feito nos dois fornos · 1 ou 2 = feito só no forno 1 ou 2 · X = não feito'),
         h('div', { class: 'ptit', style: 'font-size:9pt;text-align:left;margin-top:8px' }, 'INÍCIO DO AQUECIMENTO'), listaF('forno_inicio', L.lote, 'Tarefa'),
         h('div', { class: 'ptit', style: 'font-size:9pt;text-align:left' }, 'CONTROLE DIÁRIO DO AQUECIMENTO'),
         tabelaDias('forno', dd, rr, [h('tr', { class: 'pass' }, h('td', null, 'Data'), dd.map(function (x) { return h('td', { class: 'c' }, CL.br(x).slice(0, 5)); }))], celF),
         h('div', { class: 'ptit', style: 'font-size:9pt;text-align:left' }, 'AO TERMINAR O AQUECIMENTO'), listaF('forno_fim', L.lote, 'Tarefa'),
+        quadroNaoFeitos(naoFeitos('forno_inicio', [L.lote], ['Início'], idsF).concat(naoFeitos('forno', dd, dd.map(function (x) { return CL.br(x).slice(0, 5); }), idsF), naoFeitos('forno_fim', [L.lote], ['Fim'], idsF))),
         assin(quem(['forno_inicio', 'forno', 'forno_fim']), conferente(['forno_inicio@' + L.lote, 'forno_fim@' + L.lote].concat(dd.map(function (x) { return 'forno@' + x; }))))));
     } else if (I.tipo === 'lote') {
       UK = I.av; AVN = I.av.split(':')[1] || '';
       out.push(h('section', { class: 'pfolha' }, cab('FICHA DE PREPARAÇÃO PARA O ALOJAMENTO', 'Uma vez por lote, antes da chegada dos pintinhos.', I.lote, '', ['preparacao']),
-        listaLote('preparacao', I.lote, 'PREPARAÇÃO PARA O ALOJAMENTO'), textos('preparacao', [I.lote], ['Pendência'], 'OCORRÊNCIAS / PENDÊNCIAS', 4),
+        listaLote('preparacao', I.lote, 'PREPARAÇÃO PARA O ALOJAMENTO'), textos('preparacao', [I.lote], ['Pendência'], 'OCORRÊNCIAS / PENDÊNCIAS', 4, naoFeitos('preparacao', [I.lote], ['Preparação'], function () { return [UK]; })),
         assin(quem(['preparacao']), conferente(['preparacao@' + I.lote]))));
       out.push(h('section', { class: 'pfolha' }, cab('FICHA DE APANHA / ABATE E VAZIO SANITÁRIO', 'Uma vez por lote, ao final.', I.lote, '', ['apanha', 'vazio']),
         listaLote('apanha', I.lote, 'APANHA E ABATE (retirada das aves)'), listaLote('vazio', I.lote, 'VAZIO SANITÁRIO (entre lotes)'),
-        textos('vazio', [I.lote], ['Registro'], 'OCORRÊNCIAS / QUEBRAS E DANOS', 4),
+        textos('vazio', [I.lote], ['Registro'], 'OCORRÊNCIAS / QUEBRAS E DANOS', 4, naoFeitos('apanha', [I.lote], ['Apanha'], function () { return [UK]; }).concat(naoFeitos('vazio', [I.lote], ['Vazio'], function () { return [UK]; }))),
         assin(quem(['apanha', 'vazio']), conferente(['apanha@' + I.lote, 'vazio@' + I.lote]))));
     } else if (I.tipo === 'racao') {
       var refs = {}; Object.keys(est).forEach(function (k) { var p = k.split('|'); if (p[1] === 'racao') refs[p[2]] = 1; });
@@ -1106,15 +1231,15 @@
           if (x.tipo === 'aviso') return t.appendChild(h('tr', null, h('td', { colspan: 9, class: 'paviso' }, x.texto)));
           t.appendChild(h('tr', null, h('td', null, x.texto), cols.map(function (r) {
             var v = r && vv('racao', r, x.id); if (!v) return h('td', { class: 'c' }, '');
-            return h('td', { class: 'c', style: x.tipo === 'check' ? null : 'font-size:7pt;font-weight:400;color:#000' }, x.tipo === 'check' ? (CL.marcado(v.v) ? (CL.naoSeAplica(v.v) ? 'N/A' : '✓') : '') : x.tipo === 'data' ? CL.br(v.v).slice(0, 5) : v.v);
+            return h('td', { class: 'c', style: x.tipo === 'check' ? null : 'font-size:7pt;font-weight:400;color:#000' }, x.tipo === 'check' ? sinal(v) : x.tipo === 'data' ? CL.br(v.v).slice(0, 5) : v.v);
           })));
         });
         out.push(h('section', { class: 'pfolha' }, cab('FICHA DE RECEBIMENTO DE RAÇÃO', 'Uma coluna por entrega. Preencher no momento da descarga.', I.lote, '', ['racao']), t,
-          textos('racao', grupo, grupo.map(function (r, k) { return 'Entrega ' + (g + k + 1); }), 'OCORRÊNCIAS NO RECEBIMENTO', 4),
+          textos('racao', grupo, grupo.map(function (r, k) { return 'Entrega ' + (g + k + 1); }), 'OCORRÊNCIAS NO RECEBIMENTO', 4, naoFeitos('racao', grupo, grupo.map(function (r, k) { return 'Entrega ' + (g + k + 1); }), function () { return [UK]; })),
           assin(quem(['racao']), conferente(grupo.map(function (r) { return 'racao@' + r; })))));
       }
     }
-    out.push(h('p', { class: 'prodape' }, 'Gerado pelo app em ' + dataHora(Date.now()) + '. ✓ = marcado pelo granjeiro no celular.'));
+    out.push(h('p', { class: 'prodape' }, 'Gerado pelo app em ' + dataHora(Date.now()) + '. ✓ = feito · N/A = não se aplica · X = não feito (marcado pelo granjeiro no celular).'));
     return out;
   }
 
