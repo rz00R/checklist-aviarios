@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" id="cor-tema" content="#F3F5F9">
 <script>
-window.VERSAO_PAGINA = 'v53';   /* tem que ser igual à VERSAO do app.js e ao CACHE do sw.js */
+window.VERSAO_PAGINA = 'v56';   /* tem que ser igual à VERSAO do app.js e ao CACHE do sw.js */
 /* Modo noite: começa claro; a escolha do botão fica salva neste aparelho */
 (function () {
   var escolha = null; try { escolha = localStorage.getItem('tema'); } catch (e) {}
@@ -453,6 +453,26 @@ td.paviso { background: #fff; padding: 3px 6px; }
 .mini.ok { border-radius: 4px; }
 .mini.nf { background: #EF4F5F; }
 .mini .ic { width: 12px; height: 12px; color: #fff; }
+/* visitas */
+.aviso-visita { display: flex; gap: 10px; align-items: flex-start; margin: 4px 16px 12px; padding: 12px 14px; border-radius: 10px; background: rgba(239, 79, 95, .10); color: #A3202E; font-size: 14px; line-height: 1.4; }
+.aviso-visita .ic { color: #EF4F5F; flex: none; margin-top: 1px; }
+:root[data-tema="escuro"] .aviso-visita { color: #FF9BA5; }
+.visita { display: flex; align-items: center; gap: 12px; padding: 10px 16px; border-top: 1px solid var(--outline-v, rgba(0,0,0,.08)); }
+.visita:first-child { border-top: 0; }
+.visita .circ-v { width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; flex: none; background: var(--sec-cont, rgba(20,136,255,.12)); color: var(--primary); }
+.visita .tx { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.visita .tx b { font-size: 15px; font-weight: 600; }
+.visita .tx small { font-size: 13px; color: var(--on-surface-v); }
+.btn.icone { width: 40px; height: 40px; padding: 0; border-radius: 50%; border: 0; background: transparent; color: var(--on-surface-v); display: grid; place-items: center; cursor: pointer; flex: none; }
+.btn.icone .ic { width: 22px; height: 22px; }
+.form-visita { margin: 6px 16px 4px; padding: 14px; border-radius: 12px; border: 1px solid var(--outline-v); display: flex; flex-direction: column; gap: 12px; }
+.form-visita .tit-form { font-size: 15px; }
+.campo-v { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
+.campo-v > span { font-size: 13px; font-weight: 600; color: var(--on-surface-v); }
+.campo-v .campo { min-height: 46px; padding: 10px 12px; font-size: 16px; width: 100%; box-sizing: border-box; }
+.form-visita .duas { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.form-visita .pavs { margin-top: 0; }
+.form-visita .acoes { margin: 0; padding: 0; justify-content: flex-end; }
 </style>
 </head>
 <body>

@@ -26,6 +26,7 @@ var CL = (function () {
     apanha:       { nome: 'Apanha / abate', per: 'lote', ordem: 8 },
     vazio:        { nome: 'Vazio sanitário', per: 'lote', ordem: 9 },
     racao:        { nome: 'Recebimento de ração', per: 'entrega', ordem: 10 },
+    visitas:      { nome: 'Visitas', per: 'dia', ordem: 11 },
     assinatura:   { nome: 'Dia concluído', per: 'dia', ordem: 98 },
     conferido:    { nome: 'Conferido pelo responsável', per: 'livre', ordem: 99 }
   };
@@ -89,7 +90,8 @@ var CL = (function () {
     if (!FICHAS[op.f]) return { status: 'recusado', motivo: 'Ficha desconhecida', t: t };
     if (ctx.admin) return { status: 'correcao', motivo: '', t: t };
     if (op.f === 'conferido') return { status: 'recusado', motivo: 'Só o responsável confere', t: t };
-    if (op.f !== 'assinatura' && !ctx.itemExiste(op.f, String(op.i).replace(/#m$/, ''))) return { status: 'recusado', motivo: 'Item desconhecido', t: t };
+    if (op.f === 'visitas') { if (!/^v[0-9a-z]{4,24}$/.test(String(op.i)) || String(op.v).length > 600) return { status: 'recusado', motivo: 'Visita inválida', t: t }; }
+    else if (op.f !== 'assinatura' && !ctx.itemExiste(op.f, String(op.i).replace(/#m$/, ''))) return { status: 'recusado', motivo: 'Item desconhecido', t: t };
     var j = janela(ctx, op.u, op.f, op.r);
     if (t < j.ini) return { status: 'recusado', motivo: 'Período ainda não começou', t: t };
     if (j.fim !== null && t > j.fim) return { status: 'recusado', motivo: 'Prazo de ' + PRAZO_H + ' h encerrado', t: t };
