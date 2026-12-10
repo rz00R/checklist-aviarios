@@ -1,14 +1,14 @@
 /* Checklist dos Aviários — app do celular (Material Design 3) */
 (function () {
   'use strict';
-  var VERSAO = 'v46';   // igual a window.VERSAO_PAGINA (index.html) e ao CACHE do sw.js
+  var VERSAO = 'v47';   // igual a window.VERSAO_PAGINA (index.html) e ao CACHE do sw.js
   var DIAS = ['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom'];
   var SEMANAL_PADRAO = '2026-12-16';
   var S = {
     cfg: null, boot: null, estado: {}, fila: {}, filaN: 0, recusados: [], ultimoContato: 0,
     dia: null, diaAuto: true, progDia: {}, busca: '', buscaAberta: false, diasServ: {}, hist: {}, histPedido: {}, lotesAbertos: {}, navAlvo: null, dlgAberto: false, ignorarPop: false, unidade: null, aba: 'painel', corrigir: false,
     sincronizando: false, erro: '', fechados: {}, abertos: {}, completos: {}, imp: { u: null, av: null, tipo: 'semana', data: null, lote: '', dados: null, carregando: false },
-    instalar: null, renderPendente: false
+    instalar: null, renderPendente: false, resumos: {}, resumoVisto: {}
   };
 
   /* ---------- ícones (Material Symbols, desenhados em SVG para funcionar sem internet) ---------- */
@@ -146,6 +146,7 @@
     S.recusados = (await Core.get('recusados')) || [];
     S.ultimoContato = (await Core.get('ultimoContato')) || 0;
     S.versaoServidor = (await Core.get('versaoServidor')) || 1;
+    S.resumos = (await Core.get('resumos')) || {};
     S.desvio = (await Core.get('desvio')) || 0;
     var f = await Core.fila(), m = {};
     f.sort(function (a, b) { return a.t - b.t; }).forEach(function (op) { m[CL.chave(op.u, op.f, op.r, op.i)] = op; });
@@ -349,6 +350,10 @@
     /* quando a última marcação deixa o dia em 100%, o dia é concluído sozinho */
     var chDia = u.id + '|' + D, antes = S.progDia[chDia], agora = tt ? tf / tt : 0, asn = val(u.id, 'assinatura', D, 'ok');
     S.progDia[chDia] = agora;
+    /* contagem do dia para a aba Dias da planilha: só de quem acabou de marcar neste celular */
+    if (tt && Date.now() - (S.marcouEm || 0) < 5000 && !(S.boot && S.boot.papel === 'consulta')) {
+      if (S.resumoVisto[chDia] !== tf + '/' + tt) { S.resumoVisto[chDia] = tf + '/' + tt; S.resumos[chDia] = { u: u.id, d: D, f: tf, t: tt }; Core.put('resumos', S.resumos); }
+    }
     if (tt && agora === 1 && antes !== undefined && antes < 1 && Date.now() - (S.marcouEm || 0) < 5000 && !(asn && CL.marcado(asn.v)) && podeConcluir(u, D))
       setTimeout(function () { marcar(u.id, 'assinatura', D, 'ok', 1); }, 0);
 

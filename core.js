@@ -45,8 +45,10 @@ var Core = (function () {
       if (!cfg || !cfg.c || !cfg.api) return { ok: false, motivo: 'sem-config' };
       var f = (await fila()).sort(function (a, b) { return a.t - b.t; }).slice(0, 300);
       var cursor = (await get('cursor')) || 0, geracao = await get('geracao');
+      /* quantas tarefas feitas de quantas, por núcleo e dia (vai para a aba Dias da planilha) */
+      var res = (await get('resumos')) || {}, resumos = Object.keys(res).slice(0, 60).map(function (k) { return res[k]; });
       var t0 = Date.now();
-      var j = await post(cfg.api, { c: cfg.c, dev: cfg.dev, ops: f, desde: cursor, geracao: geracao === undefined ? null : geracao, relogio: t0, boot: !!boot });
+      var j = await post(cfg.api, { c: cfg.c, dev: cfg.dev, ops: f, desde: cursor, geracao: geracao === undefined ? null : geracao, relogio: t0, boot: !!boot, resumos: resumos });
       var est = j.reset ? {} : ((await get('estado')) || {});
       (j.estado || []).forEach(function (a) { CL.juntar(est, a[0], { v: a[1], t: a[2], s: a[3], por: a[4], rc: a[5] }); });
       await put('estado', est);
@@ -64,10 +66,16 @@ var Core = (function () {
         }
       });
       if (ids.length) await tirar(ids);
+      /* servidor novo (versão 4) guardou as contagens: tira as que não mudaram enquanto enviava */
+      if (resumos.length && (j.versao || 1) >= 4) {
+        var agoraRes = (await get('resumos')) || {};
+        resumos.forEach(function (x) { var k = x.u + '|' + x.d, a = agoraRes[k]; if (a && a.f === x.f && a.t === x.t) delete agoraRes[k]; });
+        await put('resumos', agoraRes);
+      }
       await put('recusados', rec.slice(-30));
       await put('ultimoContato', Date.now());
       await put('versaoServidor', j.versao || 1);
-      return { ok: true, enviados: ids.length, mais: f.length === 300 };
+      return { ok: true, enviados: ids.length, mais: f.length === 300 || Object.keys(res).length > 60 };
     })();
     return emAndamento.finally(function () { emAndamento = null; });
   }
