@@ -1,7 +1,7 @@
 /* Checklist dos Aviários — app do celular (Material Design 3) */
 (function () {
   'use strict';
-  var VERSAO = 'v52';   // igual a window.VERSAO_PAGINA (index.html) e ao CACHE do sw.js
+  var VERSAO = 'v53';   // igual a window.VERSAO_PAGINA (index.html) e ao CACHE do sw.js
   var DIAS = ['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom'];
   var SEMANAL_PADRAO = '2026-12-16';
   var S = {
@@ -325,7 +325,7 @@
     var D = S.dia || hoje(), us = S.boot.unidades, avs = aviariosDe(u);
     /* monta todos os cartões de ficha do dia */
     var cards = [], add = function (x) { if (x) cards.push(x); };
-    add(cartaoDuplo(u, 'diaria', D, 'Ficha diária', 'Toque 1 vez: feito ✓ · 2 vezes: não se aplica hoje'));
+    add(cartaoDuplo(u, 'diaria', D, 'Ficha diária', legendaToques()));
     var alojados = avsAtivos(u, 'alojamento', D);
     if (alojados.length) add(cartaoDuplo(u, 'alojamento', D, 'Durante o alojamento', alojados.map(function (av) {
       var fa = CL.fases(S.boot.lotes, av.id, D).alojado; return (av.nome ? av.nome + ' ' : '') + (CL.diffDays(D, fa.aloj) + 1) + 'º dia';
@@ -442,7 +442,7 @@
           h('span', { class: 'cnt nf' + (p.nf ? '' : ' zero') }, h('i', null, ic('fechar')), p.nf)),
           h('span', { class: 'pr seg' }, h('i', { class: 'ok', style: 'width:' + pct(p.ok) }), h('i', { class: 'na', style: 'width:' + pct(p.na) }), h('i', { class: 'nf', style: 'width:' + pct(p.nf) }))];
       } else info = null;
-    } else info = h('small', null, m.linha || m.textoNum || (m.ficha === 'racao' ? 'Registrar entrega' : m.sub || ''));
+    } else info = h('small', null, m.linha || m.textoNum || (m.ficha === 'racao' ? 'Registrar entrega' : typeof m.sub === 'string' ? m.sub : ''));
     if (m.linha && p && p.t) info = h('small', null, m.linha);
     var rotulo = p && p.t ? m.titulo + ': ' + p.ok + ' feitas, ' + p.na + ' não se aplica, ' + p.nf + ' não feitas, de ' + p.t : null;
     return h('button', { class: 'bloco' + (completo ? ' feito' : '') + ' ficha-' + m.ficha, 'data-id': c.dataset.id, 'data-prog': p && p.t ? p.f + ' de ' + p.t : null, 'aria-label': rotulo,
@@ -690,6 +690,14 @@
   }
 
   /* Fichas diárias: cada item marca por aviário (toque no texto = os dois) */
+  /* legenda da ficha diária com os mesmos símbolos das tarefas */
+  function legendaToques() {
+    function sim(cls, icone) { return h('i', { class: 'mini ' + cls }, ic(icone)); }
+    return h('span', { class: 'legenda-toques' },
+      h('span', null, 'Toque 1 vez: ', sim('ok', 'check'), ' feito'),
+      h('span', null, '2 vezes: ', sim('na', 'menos'), ' não se aplica hoje'),
+      comNaoFeito() ? h('span', null, '3 vezes: ', sim('nf', 'fechar'), ' não feito') : null);
+  }
   function cartaoDuplo(u, ficha, D, titulo, sub) {
     var itens = itensDa(ficha), avs = avsAtivos(u, ficha, D);
     if (!itens.length || !avs.length) return null;

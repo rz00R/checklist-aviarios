@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" id="cor-tema" content="#F3F5F9">
 <script>
-window.VERSAO_PAGINA = 'v52';   /* tem que ser igual à VERSAO do app.js e ao CACHE do sw.js */
+window.VERSAO_PAGINA = 'v53';   /* tem que ser igual à VERSAO do app.js e ao CACHE do sw.js */
 /* Modo noite: começa claro; a escolha do botão fica salva neste aparelho */
 (function () {
   var escolha = null; try { escolha = localStorage.getItem('tema'); } catch (e) {}
@@ -447,6 +447,12 @@ td.paviso { background: #fff; padding: 3px 6px; }
 .aviso-faixa.entra { animation: avisoEntra .2s ease-out; }
 .aviso-faixa.sai { opacity: 0; transition: opacity .25s; }
 @keyframes avisoEntra { from { opacity: 0; transform: scale(.97); } to { opacity: 1; transform: none; } }
+.legenda-toques { display: flex; flex-direction: column; gap: 3px; }
+.legenda-toques > span { display: flex; align-items: center; gap: 0; white-space: nowrap; }
+.mini { width: 16px; height: 16px; border-radius: 50%; display: inline-grid; place-items: center; flex: none; margin: 0 2px 0 4px; background: var(--primary); }
+.mini.ok { border-radius: 4px; }
+.mini.nf { background: #EF4F5F; }
+.mini .ic { width: 12px; height: 12px; color: #fff; }
 </style>
 </head>
 <body>
