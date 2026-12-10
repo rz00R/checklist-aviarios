@@ -1,7 +1,7 @@
 /* Checklist dos Aviários — app do celular (Material Design 3) */
 (function () {
   'use strict';
-  var VERSAO = 'v47';   // igual a window.VERSAO_PAGINA (index.html) e ao CACHE do sw.js
+  var VERSAO = 'v48';   // igual a window.VERSAO_PAGINA (index.html) e ao CACHE do sw.js
   var DIAS = ['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom'];
   var SEMANAL_PADRAO = '2026-12-16';
   var S = {
@@ -324,9 +324,9 @@
     add(cartaoForno(u, 'forno_fim', D, 'Forno · ao terminar o aquecimento'));
     var seg = CL.mondayOf(D), sf = CL.semanaDaFicha(u.semanalInicio || SEMANAL_PADRAO, D);
     var qua = CL.addDays(seg, 2), ps = progresso(u.id, 'semanal', seg), sem = sf ? 'S' + sf.s + ' · ' : '';
-    if (D === qua) add(cartaoFicha(u, 'semanal', seg, 'Ficha semanal', sem + 'hoje é quarta-feira'));
+    if (D === qua) add(cartaoFicha(u, 'semanal', seg, 'Teste de motores', sem + 'hoje é quarta-feira'));
     else if (D > qua && ps.f < ps.t && (gestor() || editavel(u.id, 'semanal', seg)))
-      add(cartaoFicha(u, 'semanal', seg, 'Ficha semanal · atrasada', sem + 'era para quarta ' + CL.br(qua).slice(0, 5)));
+      add(cartaoFicha(u, 'semanal', seg, 'Teste de motores · atrasado', sem + 'era para quarta ' + CL.br(qua).slice(0, 5)));
     var loteRacao = null;
     avs.forEach(function (av) {
       var fs = CL.fases(S.boot.lotes, av.id, D), p = av.nome ? av.nome + ' · ' : '';
@@ -854,7 +854,7 @@
         h('div', { class: 'resumo', style: 'margin:10px 0 4px' }, avs.map(function (av) { return blocoAviario(av, D); })),
         bloco(D, 'Hoje'), bloco(ontem, 'Ontem'),
         h('div', { class: 'sub' }, 'Semana'),
-        h('div', { class: 'linhas' }, h('div', { class: 'lin' }, h('span', null, 'Ficha semanal'), barra(ps), h('span', { class: 'n' }, ps.f + '/' + ps.t))),
+        h('div', { class: 'linhas' }, h('div', { class: 'lin' }, h('span', null, 'Teste de motores'), barra(ps), h('span', { class: 'n' }, ps.f + '/' + ps.t))),
         h('div', { class: 'chips' }, h('span', { class: 'chip' }, ic('nuvemOk'), ult ? 'Último envio ' + dataHora(ult) : 'Ainda sem envios')),
         ocorr.length ? h('div', { class: 'ocorr' }, h('b', null, ic('alerta'), 'Ocorrências'), ocorr.map(function (o) { return h('div', null, h('b', { style: 'display:inline' }, o.d + ': '), o.t); })) : null,
         h('div', { class: 'acoes' }, h('button', { class: 'btn tonal', onclick: function () { S.unidade = u.id; S.dia = D; S.diaAuto = true; navegar({ aba: 'dia', ficha: null }); } }, ic('dia'), 'Ver o dia'))));
@@ -921,7 +921,7 @@
       campo('Núcleo', h('select', { class: 'campo', onchange: function (e) { I.u = e.target.value; I.av = null; I.dados = null; pintar(); } },
         us.map(function (x) { return h('option', { value: x.id, selected: x.id === I.u }, x.nome); }))),
       campo('Ficha', h('select', { class: 'campo', onchange: function (e) { I.tipo = e.target.value; I.dados = null; pintar(); } },
-        [['semana', 'Ficha diária da semana (frente e verso)'], ['semanal', 'Ficha semanal (9 semanas)'], ['forno', 'Ficha do forno do lote'],
+        [['semana', 'Ficha diária da semana (frente e verso)'], ['semanal', 'Teste de motores (9 semanas)'], ['forno', 'Ficha do forno do lote'],
          ['lote', 'Preparação, apanha e vazio do lote'], ['racao', 'Recebimento de ração do lote']].map(function (o) { return h('option', { value: o[0], selected: o[0] === I.tipo }, o[1]); }))),
       porAviario && avs.length > 1 ? campo('Aviário', h('select', { class: 'campo', onchange: function (e) { I.av = e.target.value; I.dados = null; pintar(); } },
         avs.map(function (a) { return h('option', { value: a.id, selected: a.id === I.av }, a.nome); }))) : null,
@@ -1056,7 +1056,7 @@
     } else if (I.tipo === 'semanal') {
       var sf = semanalFolha(u, I.data), ms = [], rs = [];
       for (var w = 0; w < 9; w++) { ms.push(CL.addDays(sf.inicioFolha, w * 7)); rs.push('S' + (w + 1)); }
-      out.push(h('section', { class: 'pfolha' }, cab('FICHA SEMANAL — MARCAR UMA VEZ POR SEMANA', 'Uma coluna por semana do lote. Uma folha cobre o lote inteiro.', '', CL.br(CL.addDays(ms[0], 2)) + ' até ' + CL.br(CL.addDays(ms[8], 2)), ['semanal']),
+      out.push(h('section', { class: 'pfolha' }, cab('TESTE DE MOTORES — MARCAR UMA VEZ POR SEMANA', 'Uma coluna por semana do lote. Uma folha cobre o lote inteiro.', '', CL.br(CL.addDays(ms[0], 2)) + ' até ' + CL.br(CL.addDays(ms[8], 2)), ['semanal']),
         tabelaDias('semanal', ms, rs, [h('tr', { class: 'pass' }, h('td', null, 'Quarta-feira'), ms.map(function (m) { return h('td', { class: 'c' }, CL.br(CL.addDays(m, 2)).slice(0, 5)); }))]),
         itensDa('semanal').filter(function (x) { return x.tipo === 'aviso'; }).map(function (x) { return h('div', { class: 'paviso' }, x.texto); }),
         assin(quem(['semanal']), conferente(ms.map(function (m) { return 'semanal@' + m; })))));

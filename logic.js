@@ -21,7 +21,7 @@ var CL = (function () {
     forno_inicio: { nome: 'Forno — início do aquecimento', per: 'lote', ordem: 3 },
     forno:        { nome: 'Forno — controle diário', per: 'dia', ordem: 4 },
     forno_fim:    { nome: 'Forno — ao terminar o aquecimento', per: 'lote', ordem: 5 },
-    semanal:      { nome: 'Ficha semanal', per: 'semana', ordem: 6 },
+    semanal:      { nome: 'Teste de motores', per: 'semana', ordem: 6 },
     preparacao:   { nome: 'Preparação para o alojamento', per: 'lote', ordem: 7 },
     apanha:       { nome: 'Apanha / abate', per: 'lote', ordem: 8 },
     vazio:        { nome: 'Vazio sanitário', per: 'lote', ordem: 9 },
