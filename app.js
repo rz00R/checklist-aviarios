@@ -1,7 +1,7 @@
 /* Checklist dos Aviários — app do celular (Material Design 3) */
 (function () {
   'use strict';
-  var VERSAO = 'v66';   // igual ao <meta name="versao-pagina"> do index.html e ao CACHE do sw.js
+  var VERSAO = 'v67';   // igual ao <meta name="versao-pagina"> do index.html e ao CACHE do sw.js
   var DIAS = ['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom'];
   var SEMANAL_PADRAO = '2026-12-16';
   var S = {
@@ -256,7 +256,9 @@
     tts.forEach(function (t) {
       t.style.fontSize = '';
       var tam = parseFloat(getComputedStyle(t).fontSize);
-      while (t.scrollWidth > t.clientWidth + 0.5 && tam > 11) { tam -= 0.5; t.style.fontSize = tam + 'px'; }
+      /* como antes: a palavra pode avançar na margem de dentro do card; só diminui se for passar da borda */
+      var b = t.closest('.bloco'), limite = b ? b.getBoundingClientRect().right - 5 - t.getBoundingClientRect().left : t.clientWidth;
+      while (t.scrollWidth > limite + 0.5 && tam > 11) { tam -= 0.5; t.style.fontSize = tam + 'px'; }
       menor = Math.min(menor, tam);
     });
     tts.forEach(function (t) { t.style.fontSize = menor < 99 ? menor + 'px' : ''; });   // todos os cards com a mesma letra
