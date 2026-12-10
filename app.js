@@ -1,7 +1,7 @@
 /* Checklist dos Aviários — app do celular (Material Design 3) */
 (function () {
   'use strict';
-  var VERSAO = 'v59';   // igual a window.VERSAO_PAGINA (index.html) e ao CACHE do sw.js
+  var VERSAO = 'v63';   // igual ao <meta name="versao-pagina"> do index.html e ao CACHE do sw.js
   var DIAS = ['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom'];
   var SEMANAL_PADRAO = '2026-12-16';
   var S = {
@@ -194,7 +194,7 @@
       S.erro = '';
       if (r && r.mais) setTimeout(function () { enviar(false); }, 200);
     } catch (e) {
-      S.erro = e.servidor ? e.message : 'Sem conexão com o servidor agora. As marcações continuam guardadas no celular. (' + (e.message || e) + ')';
+      S.erro = e.servidor ? e.message : !S.boot ? 'Sem conexão com a internet agora. Assim que o sinal voltar, o app carrega sozinho (é preciso internet só nesta primeira vez).' : 'Sem conexão com o servidor agora. As marcações continuam guardadas no celular. (' + (e.message || e) + ')';
     }
     S.sincronizando = false;
     await carregar();
@@ -1397,7 +1397,30 @@
   }
 
   /* ---------- início ---------- */
+  function apiValida(a) {
+    a = String(a || '');
+    if (/^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]{20,}\/exec$/.test(a)) return true;
+    return /^(localhost|127\.0\.0\.1)$/.test(location.hostname) && /^http:\/\/(localhost|127\.0\.0\.1):\d+\/exec$/.test(a);   // só nos testes
+  }
+  /* Só a planilha dos aviários: o endereço do link precisa bater com a impressão digital abaixo (SHA-256 do id da
+     implantação). Link falso apontando para outro script do Google é recusado. Implantação nova = trocar aqui. */
+  var SERVIDORES = ['df93b2898c4cde78b44c09daf5e18ae4bb400ff8674a290efea362685287aad4'];
+  async function apiConfiavel(a) {
+    if (!apiValida(a)) return false;
+    if (/^http:/.test(a)) return true;                                      // só nos testes (localhost)
+    try {
+      var id = a.split('/')[5], b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(id));
+      var hex = Array.prototype.map.call(new Uint8Array(b), function (x) { return ('0' + x.toString(16)).slice(-2); }).join('');
+      return SERVIDORES.indexOf(hex) >= 0;
+    } catch (e) { return false; }
+  }
   async function entrarCom(codigo, api) {
+    codigo = String(codigo || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 20);
+    if (!codigo) return;
+    if (api && !(await apiConfiavel(api))) {                                // link falso: não muda nada no celular
+      dialogo('Link não reconhecido', 'Este link não é da planilha dos aviários e foi ignorado. Use só o link que o responsável mandou pelo WhatsApp. Se recebeu este link de alguém, avise o responsável.');
+      await carregar(); pintar(); return;
+    }
     var cfg = await Core.get('cfg');
     if (cfg && cfg.c !== codigo) {
       var pend = (await Core.fila()).length;
@@ -1407,16 +1430,26 @@
       }
       await Core.limpar(); cfg = null;
     }
-    if (api && !/\/exec$/.test(api)) api = null;   // só vale o endereço publicado (/exec)
-    await Core.put('cfg', { c: codigo, api: api || (cfg && cfg.api) || API_URL, dev: (cfg && cfg.dev) || uuid() });
+    /* só aceita o endereço da planilha no Google (link malicioso não consegue desviar as marcações para outro servidor) */
+    var guardado = null; try { guardado = localStorage.getItem('checklist-api'); } catch (e) {}
+    var cands = [api, cfg && cfg.api, guardado, API_URL];
+    api = null;
+    for (var k = 0; k < cands.length && !api; k++) if (await apiConfiavel(cands[k])) api = cands[k];
+    if (!api) {
+      dialogo('Abra o link do WhatsApp', 'Para entrar pela primeira vez neste celular, abra o link que você recebeu pelo WhatsApp (ele já traz o seu código).');
+      await carregar(); pintar(); return;
+    }
+    try { localStorage.setItem('checklist-api', api); } catch (e) {}
+    await Core.put('cfg', { c: codigo, api: api, dev: (cfg && cfg.dev) || uuid() });
     await carregar(); pintar();
     await enviar(true);
   }
 
+  function versaoPagina() { var m = document.querySelector('meta[name="versao-pagina"]'); return m ? m.getAttribute('content') : ''; }
   async function iniciar() {
     /* página (index.html) e programa (app.js) de versões diferentes — acontece logo depois de publicar, enquanto o
        GitHub ainda entrega cópia antiga de um dos arquivos: recarrega uma vez para pegar os dois novos */
-    if (window.VERSAO_PAGINA !== VERSAO && navigator.onLine) {
+    if (versaoPagina() !== VERSAO && navigator.onLine) {
       var tent = Number(sessionStorage.getItem('recarregouVersao') || 0);
       if (tent < 2) { sessionStorage.setItem('recarregouVersao', tent + 1); setTimeout(function () { location.reload(); }, tent ? 4000 : 300); return; }
     } else sessionStorage.removeItem('recarregouVersao');
@@ -1429,7 +1462,15 @@
       if (S.cfg) enviar(true);
     }
     S.ficha = null; history.replaceState({ nav: 1, aba: S.aba, ficha: null }, '');
-    window.addEventListener('online', function () { enviar(false); });
+    window.addEventListener('online', function () { enviar(!S.boot); });   // ainda não carregou nenhuma vez: carrega tudo
+    /* abriu outro link (#c=…) com o app já aberto */
+    window.addEventListener('hashchange', async function () {
+      var h2 = new URLSearchParams(location.hash.slice(1));
+      if (!h2.get('c')) return;
+      history.replaceState(null, '', location.pathname);
+      await entrarCom(h2.get('c').trim().toUpperCase(), h2.get('api'));
+      S.ficha = null; history.replaceState({ nav: 1, aba: S.aba, ficha: null }, '');
+    });
     window.addEventListener('offline', function () { pintarStatus(); pintarFaixas(); });
     window.addEventListener('scroll', function () { document.getElementById('appbar').classList.toggle('rolou', window.scrollY > 4); }, { passive: true });
     document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible') enviar(true); });
@@ -1437,7 +1478,8 @@
     setInterval(function () {
       if (document.visibilityState !== 'visible') return;
       if (S.diaAuto && S.dia !== hoje()) { S.dia = hoje(); pintar(); }
-      if (gestor() || S.filaN) enviar(false);
+      if (S.cfg && !S.boot) enviar(true);           // primeira carga falhou: tenta de novo sozinho
+      else if (gestor() || S.filaN) enviar(false);
     }, 60000);
     if ('serviceWorker' in navigator) {
       navigator.serviceWorker.register('sw.js').catch(function () {});

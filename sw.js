@@ -1,7 +1,7 @@
 /* Service worker: deixa o app abrir sem internet e envia as marcações quando a conexão voltar. */
 importScripts('logic.js', 'core.js');
-var CACHE = 'checklist-v59';
-var ARQUIVOS = ['./', 'index.html', 'app.js', 'logic.js', 'core.js', 'config.js', 'manifest.webmanifest', 'icone-192.png', 'icone-512.png', 'fontes/outfit-latin-300-normal.woff2', 'fontes/outfit-latin-400-normal.woff2', 'fontes/outfit-latin-500-normal.woff2', 'fontes/outfit-latin-600-normal.woff2', 'fontes/outfit-latin-700-normal.woff2'];
+var CACHE = 'checklist-v63';
+var ARQUIVOS = ['./', 'index.html', 'tema.js', 'app.js', 'logic.js', 'core.js', 'config.js', 'manifest.webmanifest', 'icone-192.png', 'icone-512.png', 'fontes/outfit-latin-300-normal.woff2', 'fontes/outfit-latin-400-normal.woff2', 'fontes/outfit-latin-500-normal.woff2', 'fontes/outfit-latin-600-normal.woff2', 'fontes/outfit-latin-700-normal.woff2'];
 
 /* Pede sempre o arquivo novo ao GitHub, passando por fora da cópia guardada no meio do caminho (CDN),
    para a página e o programa virem sempre da mesma versão */
