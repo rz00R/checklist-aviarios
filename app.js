@@ -1,7 +1,7 @@
 /* Checklist dos Aviários — app do celular (Material Design 3) */
 (function () {
   'use strict';
-  var VERSAO = 'v56';   // igual a window.VERSAO_PAGINA (index.html) e ao CACHE do sw.js
+  var VERSAO = 'v57';   // igual a window.VERSAO_PAGINA (index.html) e ao CACHE do sw.js
   var DIAS = ['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom'];
   var SEMANAL_PADRAO = '2026-12-16';
   var S = {
@@ -332,7 +332,7 @@
     var D = S.dia || hoje(), us = S.boot.unidades, avs = aviariosDe(u);
     /* monta todos os cartões de ficha do dia */
     var cards = [], add = function (x) { if (x) cards.push(x); };
-    add(cartaoDuplo(u, 'diaria', D, 'Ficha diária', legendaToques()));
+    add(cartaoDuplo(u, 'diaria', D, 'Ficha diária', legendaToques('diaria')));
     var alojados = avsAtivos(u, 'alojamento', D);
     if (alojados.length) add(cartaoDuplo(u, 'alojamento', D, 'Durante o alojamento', alojados.map(function (av) {
       var fa = CL.fases(S.boot.lotes, av.id, D).alojado; return (av.nome ? av.nome + ' ' : '') + (CL.diffDays(D, fa.aloj) + 1) + 'º dia';
@@ -700,12 +700,13 @@
 
   /* Fichas diárias: cada item marca por aviário (toque no texto = os dois) */
   /* legenda da ficha diária com os mesmos símbolos das tarefas */
-  function legendaToques() {
+  function legendaToques(ficha) {
     function sim(cls, icone) { return h('i', { class: 'mini ' + cls }, ic(icone)); }
+    var nfOk = comNaoFeito(), comNa = !nfOk || itensDa(ficha || 'diaria').some(function (x) { return x.tipo === 'check' && x.na !== false; });
     return h('span', { class: 'legenda-toques' },
       h('span', null, 'Toque 1 vez: ', sim('ok', 'check'), ' feito'),
-      h('span', null, '2 vezes: ', sim('na', 'menos'), ' não se aplica hoje'),
-      comNaoFeito() ? h('span', null, '3 vezes: ', sim('nf', 'fechar'), ' não feito') : null);
+      comNa ? h('span', null, '2 vezes: ', sim('na', 'menos'), ' não se aplica hoje') : null,
+      nfOk ? h('span', null, (comNa ? '3' : '2') + ' vezes: ', sim('nf', 'fechar'), ' não feito') : null);
   }
   function cartaoDuplo(u, ficha, D, titulo, sub) {
     var itens = itensDa(ficha), avs = avsAtivos(u, ficha, D);
@@ -732,8 +733,10 @@
     var tudoResp = sv.every(function (v) { return CL.respondido(v); });
     var nfOk = comNaoFeito();
     /* toque: vazio → feito (✓) → não se aplica hoje (⛔) → não feito (✕) → vazio */
-    var proximo = todosNf ? 0 : todosNa ? (nfOk ? 3 : 0) : todos ? 2 : 1;
-    function proxDe(i) { return nf[i] ? 0 : na[i] ? (nfOk ? 3 : 0) : ok[i] ? 2 : 1; }
+    /* tarefa sem "não se aplica" (coluna H da aba Itens = FALSE): vazio → feito → não feito → vazio */
+    var aceitaNa = x.na !== false || !nfOk, dps = aceitaNa ? 2 : 3;
+    var proximo = todosNf ? 0 : todosNa ? (nfOk ? 3 : 0) : todos ? dps : 1;
+    function proxDe(i) { return nf[i] ? 0 : na[i] ? (nfOk ? 3 : 0) : ok[i] ? dps : 1; }
     var ultimo = vs.filter(function (v, i) { return v && (CL.respondido(sv[i]) || v.pend); }).sort(function (a, b) { return (b.pend ? 1 : 0) - (a.pend ? 1 : 0) || b.t - a.t; })[0];
     function alterna(lista, v) {
       lista = lista.filter(function (a) { return pd[alvos.indexOf(a)]; });
@@ -860,7 +863,7 @@
     if (x.tipo === 'check') {
       var ok = CL.marcado(atual), naoAplica = CL.naoSeAplica(atual), nfeito = CL.naoFeito(atual);
       /* toque: vazio → feito → não se aplica → não feito → vazio */
-      var prox = nfeito ? 0 : naoAplica ? (comNaoFeito() ? 3 : 0) : ok ? 2 : 1;
+      var prox = nfeito ? 0 : naoAplica ? (comNaoFeito() ? 3 : 0) : ok ? (x.na === false && comNaoFeito() ? 3 : 2) : 1;
       return h('div', { class: 'item-campo', 'data-item': x.id },
         h('label', { class: 'item' + (ok ? ' ok' : '') + (nfeito ? ' com-nf' : '') + (pode ? '' : ' bloq') },
           h('input', { type: 'checkbox', checked: ok, disabled: !pode, onchange: function () { marcar(u.id, ficha, ref, x.id, prox); } }),
