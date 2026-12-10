@@ -1,7 +1,7 @@
 /* Checklist dos Aviários — app do celular (Material Design 3) */
 (function () {
   'use strict';
-  var VERSAO = 'v49';   // igual a window.VERSAO_PAGINA (index.html) e ao CACHE do sw.js
+  var VERSAO = 'v50';   // igual a window.VERSAO_PAGINA (index.html) e ao CACHE do sw.js
   var DIAS = ['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom'];
   var SEMANAL_PADRAO = '2026-12-16';
   var S = {
@@ -510,30 +510,37 @@
           if (semMotivo) msg += semMotivo === falta ? (falta === 1 ? ' (falta escrever o motivo)' : ' (falta escrever os motivos)') : ' (' + semMotivo + ' sem motivo)';
           pulsar(emAberto);
           if (gestor()) { dialogo(msg, 'Concluir o dia mesmo assim? (correção do responsável)', null, 'Concluir', concluir); return; }
-          avisoRapido(msg + '. Marque cada uma como feita, não se aplica ou não feita.');
+          avisoNaFaixa(msg + '. Marque cada uma como feita, não se aplica ou não feita.');
           return;
         }
         dialogo('Concluir o dia ' + CL.br(D).slice(0, 5) + '?', 'Isso registra que você terminou as fichas de hoje.', null, 'Concluir', concluir);
       } }, 'Concluir', ic('seta2', 'p'));
     }
     return h('div', { class: 'faixa-dia' + (feito ? ' feito' : '') },
-      h('div', { class: 'tx' }, h('small', null, ic(feito ? 'feitoTudo' : 'relogio', 'p'), (D === hoje() ? 'Hoje' : CL.br(D).slice(0, 5)) + ' · ' + tf + ' de ' + tt + ' itens'), h('b', null, tit)), acao);
+      h('div', { class: 'tx' }, h('small', null, ic(feito ? 'feitoTudo' : 'relogio', 'p'), (D === hoje() ? 'Hoje' : CL.br(D).slice(0, 5)) + ' · ' + tf + ' de ' + tt + ' itens'), h('b', null, tit)), acao,
+      S.avisoFaixa && Date.now() < S.avisoFaixa.ate ? capaAviso(false) : null);
   }
 
-  /* Aviso rápido na parte de baixo da tela (some sozinho) */
-  function avisoRapido(texto) {
-    var el = document.getElementById('aviso-rapido');
-    if (!el) { el = h('div', { id: 'aviso-rapido', role: 'status', 'aria-live': 'polite' }); document.body.appendChild(el); }
-    el.textContent = ''; el.appendChild(h('span', null, ic('alerta', 'p'), texto));
-    el.className = 'mostra';
-    clearTimeout(avisoRapido.t); avisoRapido.t = setTimeout(function () { el.className = ''; }, 4200);
+  /* Aviso por cima do card do dia (cobre o card inteiro e some sozinho em 4 s; toque fecha). Continua lá se a tela for redesenhada. */
+  function avisoNaFaixa(texto) {
+    S.avisoFaixa = { texto: texto, ate: Date.now() + 4200 };
+    document.querySelectorAll('.faixa-dia').forEach(function (f) { var v = f.querySelector('.aviso-faixa'); if (v) v.remove(); f.appendChild(capaAviso(true)); });
+    clearTimeout(avisoNaFaixa.t); avisoNaFaixa.t = setTimeout(fecharAvisoFaixa, 4200);
+  }
+  function fecharAvisoFaixa() {
+    clearTimeout(avisoNaFaixa.t); S.avisoFaixa = null;
+    document.querySelectorAll('.aviso-faixa').forEach(function (e) { e.classList.add('sai'); setTimeout(function () { e.remove(); }, 260); });
+  }
+  function capaAviso(entra) {
+    return h('div', { class: 'aviso-faixa' + (entra ? ' entra' : ''), role: 'status', 'aria-live': 'polite', onclick: fecharAvisoFaixa }, ic('alerta'), h('span', null, S.avisoFaixa.texto));
   }
   /* Faz piscar 2 vezes os cards (blocos da tela inicial ou fichas da lista) que ainda têm tarefa em aberto */
   function pulsar(ids) {
     var els = [].filter.call(document.querySelectorAll('.bloco, details.card'), function (e) { return ids.indexOf(e.dataset.id) >= 0; });
     if (!els.length) return;
-    var r = els[0].getBoundingClientRect();
-    if (r.top < 0 || r.bottom > window.innerHeight) els[0].scrollIntoView({ behavior: 'smooth', block: 'center' });
+    /* só rola a tela se nenhum dos cards estiver à vista (o aviso fica no card do dia, lá em cima) */
+    var visivel = els.some(function (e) { var r = e.getBoundingClientRect(); return r.bottom > 60 && r.top < window.innerHeight; });
+    if (!visivel) els[0].scrollIntoView({ behavior: 'smooth', block: 'nearest' });
     els.forEach(function (e) { e.classList.remove('pulsa'); void e.offsetWidth; e.classList.add('pulsa'); });
     setTimeout(function () { els.forEach(function (e) { e.classList.remove('pulsa'); }); }, 1700);
   }

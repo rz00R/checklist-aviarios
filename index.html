@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" id="cor-tema" content="#F3F5F9">
 <script>
-window.VERSAO_PAGINA = 'v49';   /* tem que ser igual à VERSAO do app.js e ao CACHE do sw.js */
+window.VERSAO_PAGINA = 'v50';   /* tem que ser igual à VERSAO do app.js e ao CACHE do sw.js */
 /* Modo noite: começa claro; a escolha do botão fica salva neste aparelho */
 (function () {
   var escolha = null; try { escolha = localStorage.getItem('tema'); } catch (e) {}
@@ -440,12 +440,13 @@ td.paviso { background: #fff; padding: 3px 6px; }
 /* pulsar 2 vezes (cards com tarefa em aberto) */
 @keyframes pulsa { 0%, 100% { transform: scale(1); box-shadow: 0 0 0 0 rgba(239, 79, 95, 0); } 50% { transform: scale(1.04); box-shadow: 0 0 0 4px rgba(239, 79, 95, .85); } }
 .pulsa { animation: pulsa .7s ease-in-out 2; }
-/* aviso rápido */
-#aviso-rapido { position: fixed; left: 16px; right: 16px; bottom: calc(24px + env(safe-area-inset-bottom)); z-index: 60; display: flex; justify-content: center; pointer-events: none; opacity: 0; transform: translateY(16px); transition: opacity .2s, transform .2s; }
-#aviso-rapido.mostra { opacity: 1; transform: none; }
-#aviso-rapido span { display: flex; align-items: center; gap: 8px; max-width: 520px; padding: 12px 16px; border-radius: 10px; background: #2B2F36; color: #fff; font-size: 14px; line-height: 1.35; box-shadow: 0 6px 20px rgba(0, 0, 0, .25); }
-#aviso-rapido .ic { width: 20px; height: 20px; color: #FF8A95; flex: none; }
-body.com-nav #aviso-rapido { bottom: calc(96px + env(safe-area-inset-bottom)); }
+/* aviso por cima do card do dia */
+.faixa-dia { position: relative; overflow: hidden; }
+.aviso-faixa { position: absolute; inset: 0; z-index: 2; display: flex; align-items: center; gap: 12px; padding: 12px 18px; border-radius: inherit; background: #2B2F36; color: #fff; font-size: 15px; font-weight: 500; line-height: 1.35; cursor: pointer; }
+.aviso-faixa .ic { width: 26px; height: 26px; flex: none; color: #FF8A95; }
+.aviso-faixa.entra { animation: avisoEntra .2s ease-out; }
+.aviso-faixa.sai { opacity: 0; transition: opacity .25s; }
+@keyframes avisoEntra { from { opacity: 0; transform: scale(.97); } to { opacity: 1; transform: none; } }
 </style>
 </head>
 <body>
