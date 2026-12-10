@@ -1,7 +1,7 @@
 /* Checklist dos Aviários — app do celular (Material Design 3) */
 (function () {
   'use strict';
-  var VERSAO = 'v51';   // igual a window.VERSAO_PAGINA (index.html) e ao CACHE do sw.js
+  var VERSAO = 'v52';   // igual a window.VERSAO_PAGINA (index.html) e ao CACHE do sw.js
   var DIAS = ['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom'];
   var SEMANAL_PADRAO = '2026-12-16';
   var S = {
@@ -534,7 +534,7 @@
   function capaAviso(entra) {
     return h('div', { class: 'aviso-faixa' + (entra ? ' entra' : ''), role: 'status', 'aria-live': 'polite', onclick: fecharAvisoFaixa }, ic('alerta'), h('span', null, S.avisoFaixa.texto));
   }
-  /* Faz piscar 2 vezes os cards (blocos da tela inicial ou fichas da lista) que ainda têm tarefa em aberto */
+  /* Faz pulsar 6 vezes (cerca de 7,5 s) os cards (blocos da tela inicial ou fichas da lista) que ainda têm tarefa em aberto */
   function pulsar(ids) {
     var els = [].filter.call(document.querySelectorAll('.bloco, details.card'), function (e) { return ids.indexOf(e.dataset.id) >= 0; });
     if (!els.length) return;
@@ -542,7 +542,7 @@
     var visivel = els.some(function (e) { var r = e.getBoundingClientRect(); return r.bottom > 60 && r.top < window.innerHeight; });
     if (!visivel) els[0].scrollIntoView({ behavior: 'smooth', block: 'nearest' });
     els.forEach(function (e) { e.classList.remove('pulsa'); void e.offsetWidth; e.classList.add('pulsa'); });
-    setTimeout(function () { els.forEach(function (e) { e.classList.remove('pulsa'); }); }, 2700);
+    setTimeout(function () { els.forEach(function (e) { e.classList.remove('pulsa'); }); }, 7700);
   }
 
   function blocoAviario(av, D) {
