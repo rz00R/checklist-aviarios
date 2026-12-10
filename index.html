@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" id="cor-tema" content="#F3F5F9">
 <script>
-window.VERSAO_PAGINA = 'v50';   /* tem que ser igual à VERSAO do app.js e ao CACHE do sw.js */
+window.VERSAO_PAGINA = 'v51';   /* tem que ser igual à VERSAO do app.js e ao CACHE do sw.js */
 /* Modo noite: começa claro; a escolha do botão fica salva neste aparelho */
 (function () {
   var escolha = null; try { escolha = localStorage.getItem('tema'); } catch (e) {}
@@ -439,7 +439,7 @@ td.paviso { background: #fff; padding: 3px 6px; }
 .bloco .pr.seg i.nf { background: #EF4F5F; }
 /* pulsar 2 vezes (cards com tarefa em aberto) */
 @keyframes pulsa { 0%, 100% { transform: scale(1); box-shadow: 0 0 0 0 rgba(239, 79, 95, 0); } 50% { transform: scale(1.04); box-shadow: 0 0 0 4px rgba(239, 79, 95, .85); } }
-.pulsa { animation: pulsa .7s ease-in-out 2; }
+.pulsa { animation: pulsa 1.26s ease-in-out 2; }
 /* aviso por cima do card do dia */
 .faixa-dia { position: relative; overflow: hidden; }
 .aviso-faixa { position: absolute; inset: 0; z-index: 2; display: flex; align-items: center; gap: 12px; padding: 12px 18px; border-radius: inherit; background: #2B2F36; color: #fff; font-size: 15px; font-weight: 500; line-height: 1.35; cursor: pointer; }

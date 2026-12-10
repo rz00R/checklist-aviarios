@@ -1,7 +1,7 @@
 /* Checklist dos Aviários — app do celular (Material Design 3) */
 (function () {
   'use strict';
-  var VERSAO = 'v50';   // igual a window.VERSAO_PAGINA (index.html) e ao CACHE do sw.js
+  var VERSAO = 'v51';   // igual a window.VERSAO_PAGINA (index.html) e ao CACHE do sw.js
   var DIAS = ['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom'];
   var SEMANAL_PADRAO = '2026-12-16';
   var S = {
@@ -542,7 +542,7 @@
     var visivel = els.some(function (e) { var r = e.getBoundingClientRect(); return r.bottom > 60 && r.top < window.innerHeight; });
     if (!visivel) els[0].scrollIntoView({ behavior: 'smooth', block: 'nearest' });
     els.forEach(function (e) { e.classList.remove('pulsa'); void e.offsetWidth; e.classList.add('pulsa'); });
-    setTimeout(function () { els.forEach(function (e) { e.classList.remove('pulsa'); }); }, 1700);
+    setTimeout(function () { els.forEach(function (e) { e.classList.remove('pulsa'); }); }, 2700);
   }
 
   function blocoAviario(av, D) {
