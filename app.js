@@ -1,7 +1,7 @@
 /* Checklist dos Aviários — app do celular (Material Design 3) */
 (function () {
   'use strict';
-  var VERSAO = 'v57';   // igual a window.VERSAO_PAGINA (index.html) e ao CACHE do sw.js
+  var VERSAO = 'v58';   // igual a window.VERSAO_PAGINA (index.html) e ao CACHE do sw.js
   var DIAS = ['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom'];
   var SEMANAL_PADRAO = '2026-12-16';
   var S = {
@@ -332,7 +332,7 @@
     var D = S.dia || hoje(), us = S.boot.unidades, avs = aviariosDe(u);
     /* monta todos os cartões de ficha do dia */
     var cards = [], add = function (x) { if (x) cards.push(x); };
-    add(cartaoDuplo(u, 'diaria', D, 'Ficha diária', legendaToques('diaria')));
+    add(cartaoDuplo(u, 'diaria', D, 'Ficha diária', null));
     var alojados = avsAtivos(u, 'alojamento', D);
     if (alojados.length) add(cartaoDuplo(u, 'alojamento', D, 'Durante o alojamento', alojados.map(function (av) {
       var fa = CL.fases(S.boot.lotes, av.id, D).alojado; return (av.nome ? av.nome + ' ' : '') + (CL.diffDays(D, fa.aloj) + 1) + 'º dia';
@@ -443,9 +443,11 @@
       /* ficha com tarefas: nada marcado ainda = só o nome; depois, feitas ✓ · não se aplica ⛔ · não feitas ✕ e a barra do andamento */
       if (p.toque) {
         var pct = function (n) { return (100 * n / p.t).toFixed(2) + '%'; };
+        /* "não se aplica" só aparece se a ficha tem tarefa que aceita (coluna H da aba Itens) */
+        var comNa = p.na > 0 || itensDa(m.ficha).some(function (x) { return x.tipo === 'check' && x.na !== false; });
         info = [h('span', { class: 'contas' },
           h('span', { class: 'cnt ok' + (p.ok ? '' : ' zero') }, h('i', null, ic('check')), p.ok),
-          h('span', { class: 'cnt na' + (p.na ? '' : ' zero') }, h('i', null, ic('menos')), p.na),
+          comNa ? h('span', { class: 'cnt na' + (p.na ? '' : ' zero') }, h('i', null, ic('menos')), p.na) : null,
           h('span', { class: 'cnt nf' + (p.nf ? '' : ' zero') }, h('i', null, ic('fechar')), p.nf)),
           h('span', { class: 'pr seg' }, h('i', { class: 'ok', style: 'width:' + pct(p.ok) }), h('i', { class: 'na', style: 'width:' + pct(p.na) }), h('i', { class: 'nf', style: 'width:' + pct(p.nf) }))];
       } else info = null;
@@ -699,15 +701,6 @@
   }
 
   /* Fichas diárias: cada item marca por aviário (toque no texto = os dois) */
-  /* legenda da ficha diária com os mesmos símbolos das tarefas */
-  function legendaToques(ficha) {
-    function sim(cls, icone) { return h('i', { class: 'mini ' + cls }, ic(icone)); }
-    var nfOk = comNaoFeito(), comNa = !nfOk || itensDa(ficha || 'diaria').some(function (x) { return x.tipo === 'check' && x.na !== false; });
-    return h('span', { class: 'legenda-toques' },
-      h('span', null, 'Toque 1 vez: ', sim('ok', 'check'), ' feito'),
-      comNa ? h('span', null, '2 vezes: ', sim('na', 'menos'), ' não se aplica hoje') : null,
-      nfOk ? h('span', null, (comNa ? '3' : '2') + ' vezes: ', sim('nf', 'fechar'), ' não feito') : null);
-  }
   function cartaoDuplo(u, ficha, D, titulo, sub) {
     var itens = itensDa(ficha), avs = avsAtivos(u, ficha, D);
     if (!itens.length || !avs.length) return null;
