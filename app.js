@@ -1,7 +1,7 @@
 /* Checklist dos Aviários — app do celular (Material Design 3) */
 (function () {
   'use strict';
-  var VERSAO = 'v72';   // igual ao <meta name="versao-pagina"> do index.html e ao CACHE do sw.js
+  var VERSAO = 'v73';   // igual ao <meta name="versao-pagina"> do index.html e ao CACHE do sw.js
   var DIAS = ['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom'];
   var SEMANAL_PADRAO = '2026-12-16';
   var S = {
@@ -380,7 +380,7 @@
     var seg = CL.mondayOf(D), sf = CL.semanaDaFicha(u.semanalInicio || SEMANAL_PADRAO, D);
     var qua = CL.addDays(seg, 2), ps = progresso(u.id, 'semanal', seg), sem = sf ? 'S' + sf.s + ' · ' : '';
     if (D === qua) add(cartaoFicha(u, 'semanal', seg, 'Teste de motores', sem + 'hoje é quarta-feira'));
-    else if (D > qua && ps.f < ps.t && (gestor() || editavel(u.id, 'semanal', seg)))
+    else if (D > qua && ps.f < ps.t && (gestor() ? D <= CL.addDays(qua, 1) : editavel(u.id, 'semanal', seg)))   // atrasado só até acabar o prazo (quinta); depois, só escolhendo a quarta
       add(cartaoFicha(u, 'semanal', seg, 'Teste de motores · atrasado', sem + 'era para quarta ' + CL.br(qua).slice(0, 5)));
     var loteRacao = null;
     avs.forEach(function (av) {
