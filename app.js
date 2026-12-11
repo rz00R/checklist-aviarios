@@ -1,7 +1,7 @@
 /* Checklist dos Aviários — app do celular (Material Design 3) */
 (function () {
   'use strict';
-  var VERSAO = 'v70';   // igual ao <meta name="versao-pagina"> do index.html e ao CACHE do sw.js
+  var VERSAO = 'v71';   // igual ao <meta name="versao-pagina"> do index.html e ao CACHE do sw.js
   var DIAS = ['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom'];
   var SEMANAL_PADRAO = '2026-12-16';
   var S = {
@@ -138,15 +138,17 @@
     return { s: vs.every(function (v) { return CL.naoSeAplica(v); }) ? 'na' : 'ok', toque: true };
   }
   /* Tarefa com dias do lote (coluna "dias" da aba Itens, ex.: 1-3): só aparece para o aviário que está nesses dias
-     do alojamento (1º dia = dia do alojamento). Sem "dias" = todo dia. */
+     do alojamento (dia da chegada dos pintinhos = dia 0). Sem "dias" = todo dia. */
   function noPeriodo(alvoId, D, x) {
     var fx = x && x.dias; if (!fx || !/^\d{4}-\d{2}-\d{2}$/.test(String(D))) return true;
     var av = String(alvoId).split(':').slice(0, 2).join(':'), fa = CL.fases(S.boot.lotes, av, D).alojado;
     if (!fa) return false;
-    var n = CL.diffDays(D, fa.aloj) + 1;
+    var n = CL.diffDays(D, fa.aloj);
     return n >= fx.de && n <= fx.ate;
   }
   function alvosDo(alvos, x) { return alvos.filter(function (a) { return noPeriodo(a.id, a.ref, x); }); }
+  /* Idade do lote: o dia da chegada dos pintinhos é o dia 0 */
+  function idadeLote(D, aloj) { var n = CL.diffDays(D, aloj); return n === 0 ? 'dia do alojamento' : n + 'º dia'; }
   function avsAtivos(u, ficha, D) {
     var avs = aviariosDe(u);
     return ficha === 'alojamento' ? avs.filter(function (av) { return CL.fases(S.boot.lotes, av.id, D).alojado; }) : avs;
@@ -370,7 +372,7 @@
     add(cartaoDuplo(u, 'diaria', D, 'Ficha diária', null));
     var alojados = avsAtivos(u, 'alojamento', D);
     if (alojados.length) add(cartaoDuplo(u, 'alojamento', D, 'Durante o alojamento', alojados.map(function (av) {
-      var fa = CL.fases(S.boot.lotes, av.id, D).alojado; return (av.nome ? av.nome + ' ' : '') + (CL.diffDays(D, fa.aloj) + 1) + 'º dia';
+      var fa = CL.fases(S.boot.lotes, av.id, D).alojado; return (av.nome ? av.nome + ' ' : '') + idadeLote(D, fa.aloj);
     }).join(' · ')));
     add(cartaoForno(u, 'forno_inicio', D, 'Forno · início do aquecimento'));
     add(cartaoForno(u, 'forno', D, 'Forno · controle diário'));
@@ -429,7 +431,7 @@
     var hr = new Date().getHours(), ola = hr < 12 ? 'Bom dia' : hr < 18 ? 'Boa tarde' : 'Boa noite';
     var idades = avs.map(function (av) {
       var fs = CL.fases(S.boot.lotes, av.id, D), num = String(av.nome || '').replace(/\D/g, ''), n = num ? 'Aviário ' + ('0' + num).slice(-2) : (av.nome || 'Aviário');
-      return h('span', null, n + ' - ' + (fs.alojado ? (CL.diffDays(D, fs.alojado.aloj) + 1) + 'º dia' : fs.apanha ? 'apanha/vazio' : 'sem lote'));
+      return h('span', null, n + ' - ' + (fs.alojado ? idadeLote(D, fs.alojado.aloj) : fs.apanha ? 'apanha/vazio' : 'sem lote'));
     });
     wrap.appendChild(h('section', { class: 'heroi-bloco' },
       h('div', { class: 'avatar' }, ic('galinha')),
@@ -593,7 +595,7 @@
 
   function blocoAviario(av, D) {
     var fs = CL.fases(S.boot.lotes, av.id, D), lote = null, grande, sub = '';
-    if (fs.alojado) { lote = fs.alojado.lote; sub = 'Alojado em ' + CL.br(fs.alojado.aloj).slice(0, 5); grande = h('div', { class: 'idade' }, h('b', null, (CL.diffDays(D, fs.alojado.aloj) + 1) + 'º'), ' dia'); }
+    if (fs.alojado) { lote = fs.alojado.lote; sub = 'Alojado em ' + CL.br(fs.alojado.aloj).slice(0, 5); var idade = CL.diffDays(D, fs.alojado.aloj); grande = h('div', { class: 'idade' }, h('b', null, idade + 'º'), ' dia'); }
     else if (fs.apanha) { lote = fs.apanha.lote; grande = h('div', { class: 'idade sem' }, 'Apanha / vazio'); }
     else grande = h('div', { class: 'idade sem' }, 'Sem lote');
     if (fs.preparacao) sub += (sub ? ' · ' : '') + 'preparando o ' + fs.preparacao.lote + (fs.preparacao.aloj ? ' (chega ' + CL.br(fs.preparacao.aloj).slice(0, 5) + ')' : '');
