@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" id="cor-tema" content="#F3F5F9">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self' https://script.google.com https://*.googleusercontent.com http://localhost:8787; manifest-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
-<meta name="versao-pagina" content="v68"><!-- tem que ser igual à VERSAO do app.js e ao CACHE do sw.js -->
+<meta name="versao-pagina" content="v69"><!-- tem que ser igual à VERSAO do app.js e ao CACHE do sw.js -->
 <script src="tema.js"></script>
 <title>Checklist Aviários</title>
 <link rel="manifest" href="manifest.webmanifest">
@@ -160,7 +160,7 @@ button.estado { border: 0; font: inherit; font-size: 13px; font-weight: 500; cur
 .heroi-bloco.volta p { margin: 2px 0 0; font-size: 14px; opacity: .75; }
 .heroi-bloco .voltar { background: none; border: 0; color: #fff; display: inline-flex; align-items: center; gap: 4px; font-size: 14px; padding: 6px 0; opacity: .9; cursor: pointer; }
 .cartao-dias { position: relative; margin: -62px 0 14px; background: var(--card); border-radius: 10px; padding: 16px 12px 12px; box-shadow: var(--sombra2); }
-.cab-dias { display: flex; align-items: center; gap: 8px; margin: -6px 0 8px 8px; min-height: 40px; }
+.cab-dias { display: flex; align-items: center; gap: 8px; margin: -6px 0 0 8px; min-height: 40px; }
 .cab-dias h3 { flex: 1; margin: 0; font-size: 16px; font-weight: 500; }
 .cab-dias .lupa { width: 40px; height: 40px; border: 0; border-radius: 50%; background: none; color: var(--azul); display: grid; place-items: center; cursor: pointer; flex: none; padding: 0; }
 .cab-dias .lupa:active { background: var(--primary-c); }
@@ -173,6 +173,8 @@ button.estado { border: 0; font: inherit; font-size: 13px; font-weight: 500; cur
 .cartao-dias .dia { flex: 0 0 calc(100% / 7); min-width: 0; width: auto; height: auto; border: 0; background: none; padding: 4px 2px; border-radius: 10px; display: flex; flex-direction: column; align-items: center; gap: 4px; color: var(--on-surface-v); scroll-snap-align: start; }
 .cartao-dias .dia b { white-space: nowrap; }
 .cartao-dias .dia b span { font: inherit; line-height: inherit; }
+.cartao-dias .dia .dt { margin-top: -3px; font-size: 10.5px; font-weight: 500; color: var(--on-surface-v); white-space: nowrap; line-height: 1.2; }
+.cartao-dias .dia.sel .dt { color: var(--primary); }
 .cartao-dias .dica-busca { margin: 4px 8px 8px; font-size: 14px; color: var(--on-surface-v); }
 .cartao-dias .dia .bola { width: 34px; height: 34px; border-radius: 50%; border: 2px solid var(--azul); display: grid; place-items: center; font-size: 14px; font-weight: 500; color: var(--on-surface); line-height: 1; }
 .cartao-dias .dia .bola .ic { width: 20px; height: 20px; }
