@@ -1,7 +1,7 @@
 /* Checklist dos Aviários — app do celular (Material Design 3) */
 (function () {
   'use strict';
-  var VERSAO = 'v67';   // igual ao <meta name="versao-pagina"> do index.html e ao CACHE do sw.js
+  var VERSAO = 'v68';   // igual ao <meta name="versao-pagina"> do index.html e ao CACHE do sw.js
   var DIAS = ['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom'];
   var SEMANAL_PADRAO = '2026-12-16';
   var S = {
@@ -665,12 +665,11 @@
     var t = hoje(), ano = t.slice(0, 4), r = datasDoCartao(u);
     var linha = h('div', { class: 'dias' + (S.busca ? ' datas' : ''), role: 'tablist', onscroll: function () { ancorar(); } });
     /* guarda a rolagem pelo primeiro dia que aparece inteiro (não por pixels: a lista cresce quando chegam dias antigos).
-       Parado no fim (últimos 7 dias) mostra o dia da semana; depois de deslizar, mostra a data */
+       Os últimos 7 dias sempre mostram o dia da semana (Qua, Qui…); os mais antigos mostram a data (03/12) */
     function ancorar() {
       var x = linha.scrollLeft, el = linha.firstElementChild;
       while (el && el.offsetLeft < x - 2) el = el.nextElementSibling;
       if (el && el.dataset.dia) S.diasAncora = { chave: chave, dia: el.dataset.dia };
-      if (!S.busca) linha.classList.toggle('datas', x < linha.scrollWidth - linha.clientWidth - 4);
     }
     var chave = u.id + '|' + S.busca;
     if (r.erro) linha.appendChild(h('p', { class: 'dica-busca' }, 'Digite um dia da semana (quarta), uma data sem ano (05/09) ou com ano (05/09/26).'));
@@ -682,12 +681,12 @@
       /* X vermelho: prazo de 24 h acabou e o dia não foi concluído (só a partir do primeiro dia de uso do app) */
       var perdido = !ok && inicioUso && d >= inicioUso && CL.janela(ctx(), u.id, 'assinatura', d).fim < lim;
       var rotData = d === t ? 'Hoje' : CL.br(d).slice(0, 5) + (d.slice(0, 4) !== ano ? '/' + d.slice(2, 4) : '');
-      var rotSemana = d === t ? 'Hoje' : DIAS[CL.weekday(d)];
+      var rotSemana = d === t ? 'Hoje' : DIAS[CL.weekday(d)], ultimos7 = !S.busca && d >= CL.addDays(t, -6) && d <= t;
       linha.appendChild(h('button', {
         class: 'dia' + (d === D ? ' sel' : '') + (ok ? ' ok' : '') + (perdido ? ' perdido' : '') + (aberto ? '' : ' fechado'), role: 'tab', 'aria-selected': d === D ? 'true' : 'false',
         'aria-label': CL.br(d) + (ok ? ', concluído' : perdido ? ', não concluído' : ''), 'data-dia': d,
         onclick: function () { S.dia = d; S.diaAuto = d === hoje(); if (S.ficha !== '*') S.ficha = null; pintar(); }
-      }, h('span', { class: 'bola' }, ok ? ic('check') : perdido ? ic('fechar') : null), h('b', null, h('span', { class: 'rs' }, rotSemana), h('span', { class: 'rd' }, rotData))));
+      }, h('span', { class: 'bola' }, ok ? ic('check') : perdido ? ic('fechar') : null), h('b', null, ultimos7 ? rotSemana : rotData)));
     });
     /* posição da rolagem: a que a pessoa deixou, ou o dia escolhido encostado à direita */
     requestAnimationFrame(function () {
