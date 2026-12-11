@@ -1,7 +1,7 @@
 /* Checklist dos Aviários — app do celular (Material Design 3) */
 (function () {
   'use strict';
-  var VERSAO = 'v71';   // igual ao <meta name="versao-pagina"> do index.html e ao CACHE do sw.js
+  var VERSAO = 'v72';   // igual ao <meta name="versao-pagina"> do index.html e ao CACHE do sw.js
   var DIAS = ['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom'];
   var SEMANAL_PADRAO = '2026-12-16';
   var S = {
@@ -871,7 +871,7 @@
         comAnel ? h('span', { class: 'anel' + (completo ? ' ok' : ''), style: '--v:' + Math.floor(100 * p.f / p.t) }, h('b', null, p.f + '/' + p.t))
           : h('span', { class: 'num' }, textoNum || ''),
         ic('seta', 'seta')),
-      pode ? null : h('div', { class: 'trava' }, ic('cadeado', 'p'), admin() ? 'Somente leitura — ligue "Corrigir" para alterar.' : gestor() ? 'Somente consulta.' : 'Prazo de ' + CL.PRAZO_H + ' h encerrado — somente leitura.'),
+      pode ? null : h('div', { class: 'trava' }, ic('cadeado', 'p'), admin() ? 'Somente leitura — ligue "Corrigir" para alterar.' : gestor() ? 'Somente consulta.' : 'Prazo de ' + CL.PRAZO_H + ' h encerrado — não é possível editar.'),
       corpo,
       gestor() && (admin() || conferido) ? h('div', { class: 'conf' }, conferido
         ? [ic('feitoTudo'), 'Conferido por ' + primeiroNome(conf.por) + ' em ' + dataHora(conf.t), admin() ? h('button', { class: 'btn texto', onclick: function () { marcar(u.id, 'conferido', ficha + '@' + ref, 'ok', 0); } }, 'Desfazer') : null]
