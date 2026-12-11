@@ -1,7 +1,7 @@
 /* Checklist dos Aviários — app do celular (Material Design 3) */
 (function () {
   'use strict';
-  var VERSAO = 'v69';   // igual ao <meta name="versao-pagina"> do index.html e ao CACHE do sw.js
+  var VERSAO = 'v70';   // igual ao <meta name="versao-pagina"> do index.html e ao CACHE do sw.js
   var DIAS = ['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom'];
   var SEMANAL_PADRAO = '2026-12-16';
   var S = {
@@ -137,6 +137,16 @@
     if (vs.some(function (v) { return CL.naoFeito(v); })) return { s: 'nf', toque: true, semMotivo: !motivoDe(alvos[0], ficha, x).trim() };
     return { s: vs.every(function (v) { return CL.naoSeAplica(v); }) ? 'na' : 'ok', toque: true };
   }
+  /* Tarefa com dias do lote (coluna "dias" da aba Itens, ex.: 1-3): só aparece para o aviário que está nesses dias
+     do alojamento (1º dia = dia do alojamento). Sem "dias" = todo dia. */
+  function noPeriodo(alvoId, D, x) {
+    var fx = x && x.dias; if (!fx || !/^\d{4}-\d{2}-\d{2}$/.test(String(D))) return true;
+    var av = String(alvoId).split(':').slice(0, 2).join(':'), fa = CL.fases(S.boot.lotes, av, D).alojado;
+    if (!fa) return false;
+    var n = CL.diffDays(D, fa.aloj) + 1;
+    return n >= fx.de && n <= fx.ate;
+  }
+  function alvosDo(alvos, x) { return alvos.filter(function (a) { return noPeriodo(a.id, a.ref, x); }); }
   function avsAtivos(u, ficha, D) {
     var avs = aviariosDe(u);
     return ficha === 'alojamento' ? avs.filter(function (av) { return CL.fases(S.boot.lotes, av.id, D).alojado; }) : avs;
@@ -147,8 +157,10 @@
     var p = { t: 0, f: 0, ok: 0, na: 0, nf: 0, sm: 0, toque: false };
     if (!alvos.length) return p;
     itensDa(ficha).forEach(function (x) {
-      if (x.tipo !== 'check') return; p.t++;
-      var st = situacao(alvos, ficha, x); if (st.toque) p.toque = true;
+      if (x.tipo !== 'check') return;
+      var al = alvosDo(alvos, x); if (!al.length) return;
+      p.t++;
+      var st = situacao(al, ficha, x); if (st.toque) p.toque = true;
       if (!st.s) return;
       p[st.s]++; if (st.semMotivo) p.sm++; else p.f++;
     });
@@ -729,8 +741,10 @@
     var pode = editavel(avs[0].id, ficha, D), corpo = [], secao = null;
     var secoes = itens.reduce(function (a, x) { if (a.indexOf(x.secao) < 0) a.push(x.secao); return a; }, []);
     itens.forEach(function (x) {
+      var al = alvosDo(avs.map(function (av) { return { id: av.id, nome: av.nome, ref: D }; }), x);
+      if (x.tipo === 'check' && !al.length) return;                        // fora dos dias do lote: não aparece
       if (secoes.length > 1 && x.secao !== secao) { secao = x.secao; corpo.push(h('div', { class: 'secao' }, secao)); }
-      corpo.push(x.tipo === 'check' ? itemDuplo(avs.map(function (av) { return { id: av.id, nome: av.nome, ref: D }; }), ficha, x) : campoItem(u, ficha, D, x, pode));
+      corpo.push(x.tipo === 'check' ? itemDuplo(al, ficha, x) : campoItem(u, ficha, D, x, pode));
     });
     return cartao(ficha + '@' + D + '@' + u.id, titulo, sub, progressoDuplo(u, ficha, D), pode, corpo, u, ficha, D);
   }
@@ -1079,8 +1093,9 @@
         ['diaria', 'alojamento'].forEach(function (f) {
           var alvos = avsAtivos(u, f, d).map(function (av) { return { id: av.id, ref: d }; }); if (!alvos.length) return;
           itensDa(f).forEach(function (x) {
-            if (x.tipo !== 'check' || situacao(alvos, f, x).s !== 'nf') return;
-            ocorr.push({ d: CL.br(d).slice(0, 5), t: 'Não feito — ' + x.texto + ': ' + (motivoDe(alvos[0], f, x).trim() || '(sem motivo)'), nf: true });
+            var al = alvosDo(alvos, x);
+            if (x.tipo !== 'check' || !al.length || situacao(al, f, x).s !== 'nf') return;
+            ocorr.push({ d: CL.br(d).slice(0, 5), t: 'Não feito — ' + x.texto + ': ' + (motivoDe(al[0], f, x).trim() || '(sem motivo)'), nf: true });
           });
         });
       });
@@ -1281,8 +1296,10 @@
       var secoes = itens.reduce(function (a, x) { if (a.indexOf(x.secao) < 0) a.push(x.secao); return a; }, []);
       var t = h('table', { class: 'ptab' }, h('tr', null, h('th', null, 'Tarefa'), cols.map(function (c, k) { return h('th', { class: 'c' }, rot[k]); })));
       itens.forEach(function (x) {
+        var cel = cols.map(function (c) { return c === null ? '—' : celula ? celula(f, c, x) : marca(f, c, x.id); });
+        if (x.dias && cel.every(function (c) { return c === '—'; })) return;   // tarefa de dias do lote que não cai nesta semana
         if (secoes.length > 1 && x.secao !== secao) { secao = x.secao; t.appendChild(h('tr', { class: 'psec' }, h('td', { colspan: cols.length + 1 }, secao))); }
-        t.appendChild(h('tr', null, h('td', null, x.texto), cols.map(function (c) { return h('td', { class: 'c' }, c === null ? '—' : celula ? celula(f, c, x) : marca(f, c, x.id)); })));
+        t.appendChild(h('tr', null, h('td', null, x.texto), cel.map(function (c) { return h('td', { class: 'c' }, c); })));
       });
       (extras || []).forEach(function (tr) { t.appendChild(tr); });
       return t;
@@ -1318,7 +1335,7 @@
     }
 
     function porAviario(f, d, x) {
-      var avs = avsAtivos(un, f, d); if (!avs.length) return '—';
+      var avs = avsAtivos(un, f, d).filter(function (av) { return noPeriodo(av.id, d, x); }); if (!avs.length) return '—';
       var vs = avs.map(function (av) { return est[CL.chave(av.id, f, d, x.id)]; });
       return celulaVarios(vs, avs.map(function (av) { return (av.nome || '').replace(/\D/g, ''); }));
     }
