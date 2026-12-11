@@ -1,7 +1,7 @@
 /* Checklist dos Aviários — app do celular (Material Design 3) */
 (function () {
   'use strict';
-  var VERSAO = 'v73';   // igual ao <meta name="versao-pagina"> do index.html e ao CACHE do sw.js
+  var VERSAO = 'v76';   // igual ao <meta name="versao-pagina"> do index.html e ao CACHE do sw.js
   var DIAS = ['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom'];
   var SEMANAL_PADRAO = '2026-12-16';
   var S = {
@@ -1079,50 +1079,133 @@
   }
 
   /* ---------- painel ---------- */
+  /* ---------- painel (responsável) ----------
+     Período escolhido (7, 15, 30 dias ou o lote atual de cada núcleo). Hoje só entra nas contas depois de concluído;
+     dias antes do núcleo começar a usar o app não contam. */
+  var PERIODOS = [['7', '7 dias'], ['15', '15 dias'], ['30', '30 dias'], ['lote', 'Lote']];
+  function nomeCurto(u) { return String(u.nome || u.id).replace(/^Núcleo\s+/i, ''); }
+  function inicioPeriodo(u, per, D) {
+    var ini;
+    if (per === 'lote') {
+      ini = D;
+      aviariosDe(u).forEach(function (av) {
+        var fs = CL.fases(S.boot.lotes, av.id, D), r = fs.alojado || fs.preparacao || fs.apanha;   // lote em andamento (ou o que acabou de sair)
+        if (r) { var x = r.prep || r.aloj; if (x && x < ini) ini = x; }
+      });
+      if (CL.diffDays(D, ini) > 95) ini = CL.addDays(D, -95);              // o celular guarda ~100 dias
+    } else ini = CL.addDays(D, -(Number(per) - 1));
+    var uso = inicioDoUso(u);
+    return uso && uso > ini ? uso : ini;
+  }
+  function resumoNucleo(u, per, D) {
+    var r = { u: u, dias: 0, conc: 0, t: 0, ok: 0, nf: 0, visitas: 0, sem: 0, semOk: 0, racao: 0, nfItens: {}, ini: inicioPeriodo(u, per, D) };
+    if (!inicioDoUso(u)) return r;
+    for (var d = r.ini; d <= D; d = CL.addDays(d, 1)) {
+      var conc = concluidoEm(u, d);
+      if (d === D && !conc) continue;                                       // hoje ainda em andamento
+      r.dias++; if (conc) r.conc++;
+      [['diaria', avsAtivos(u, 'diaria', d)], ['alojamento', avsAtivos(u, 'alojamento', d)], ['forno', fornosAtivos(u, 'forno', d)]].forEach(function (par) {
+        var f = par[0], alvos = par[1].map(function (a) { return { id: a.id, ref: d }; }); if (!alvos.length) return;
+        itensDa(f).forEach(function (x) {
+          if (x.tipo !== 'check') return;
+          var al = alvosDo(alvos, x); if (!al.length) return;
+          var st = situacao(al, f, x); r.t++;
+          if (st.s === 'ok' || st.s === 'na') r.ok++;
+          else if (st.s === 'nf') { r.nf++; var k = f + '|' + x.id; r.nfItens[k] = (r.nfItens[k] || 0) + 1; }
+        });
+      });
+      if (CL.weekday(d) === 2) {                                            // quarta: teste de motores da semana
+        var ps = progresso(u.id, 'semanal', CL.mondayOf(d)), feito = ps.t && ps.f === ps.t;
+        if (feito || CL.diffDays(D, d) >= 2) { r.sem++; if (feito) r.semOk++; }
+      }
+    }
+    var entregas = {};
+    Object.keys(S.estado).forEach(function (k) {
+      var p = k.split('|'); if (p[0].split(':')[0] !== u.id) return;
+      var e = S.estado[k];
+      if (p[1] === 'visitas' && p[2] >= r.ini && p[2] <= D && e && e.v && String(e.v) !== '0') r.visitas++;
+      if (p[1] === 'racao' && p[2].indexOf('#') > 0) { var dd = CL.entregaDia(p[2]); if (dd && dd >= r.ini && dd <= D) entregas[p[0] + '|' + p[2]] = 1; }
+    });
+    r.racao = Object.keys(entregas).length;
+    return r;
+  }
+  function ladoAviarios(u, D) {
+    return aviariosDe(u).map(function (av) {
+      var fs = CL.fases(S.boot.lotes, av.id, D), n = av.nome || '';
+      return fs.alojado ? n + ' ' + CL.diffDays(D, fs.alojado.aloj) + 'º' : fs.apanha ? n + ' vazio' : fs.preparacao ? n + ' preparação' : n + ' sem lote';
+    }).join(' · ');
+  }
   function telaPainel() {
-    var D = hoje(), ontem = CL.addDays(D, -1), box = h('div', null);
-    box.appendChild(h('h2', { class: 'titulo-l' }, 'Hoje, ' + CL.br(D).slice(0, 5)));
-    box.appendChild(h('p', { class: 'apoio', style: 'margin:0 0 4px' }, 'Atualiza sozinho a cada minuto enquanto esta tela estiver aberta.'));
-    S.boot.unidades.forEach(function (u) {
-      var avs = aviariosDe(u), ult = 0, ocorr = [];
+    var D = hoje(), ontem = CL.addDays(D, -1), box = h('div', { class: 'painel' }), per = S.painelPer || '7';
+    var fmt = function (n) { return Number(n).toLocaleString('pt-BR'); };
+    box.appendChild(h('div', { class: 'per-chips', role: 'tablist', 'aria-label': 'Período' }, PERIODOS.map(function (o) {
+      return h('button', { type: 'button', role: 'tab', 'aria-selected': String(per === o[0]), class: 'per' + (per === o[0] ? ' sel' : ''), onclick: function () { S.painelPer = o[0]; pintar(); } }, o[1]);
+    })));
+    var rs = S.boot.unidades.map(function (u) { return resumoNucleo(u, per, D); });
+    var soma = function (c) { return rs.reduce(function (a, r) { return a + r[c]; }, 0); };
+    var dias = soma('dias'), conc = soma('conc'), t = soma('t'), ok = soma('ok'), nf = soma('nf'), sem = soma('sem'), semOk = soma('semOk');
+    var pct = t ? Math.floor(100 * ok / t) : 0;
+    function tile(rot, grande, sub, cor, extra) {
+      return h(extra && extra.onclick ? 'button' : 'div', Object.assign({ class: 'kpi' + (cor ? ' k-' + cor : '') + (extra && extra.onclick ? ' clic' : '') }, extra && extra.onclick ? { type: 'button', 'aria-expanded': String(!!S.painelNf), onclick: extra.onclick } : {}),
+        h('small', null, rot), h('b', null, grande), h('span', null, sub));
+    }
+    box.appendChild(h('div', { class: 'kpis' },
+      tile('Dias concluídos', conc + '/' + dias, rs.length > 1 ? 'somando os ' + rs.length + ' núcleos' : 'no período', dias && conc < dias ? 'aviso' : 'bom'),
+      tile('Tarefas feitas', t ? pct + '%' : '—', t ? fmt(ok) + ' de ' + fmt(t) : 'sem dias no período', t && pct < 95 ? 'aviso' : ''),
+      tile('Não feitas', fmt(nf), nf ? (S.painelNf ? 'toque para fechar' : 'toque para ver quais ›') : 'nenhuma no período', nf ? 'aviso' : 'bom', nf ? { onclick: function () { S.painelNf = !S.painelNf; S.painelNfTodas = false; pintar(); } } : null),
+      tile('Visitas', fmt(soma('visitas')), 'registradas', ''),
+      tile('Teste de motores', sem ? semOk + '/' + sem : '—', sem ? 'semanas feitas' : 'nenhuma quarta no período', sem && semOk < sem ? 'aviso' : ''),
+      tile('Ração recebida', fmt(soma('racao')), 'entregas', '')));
+    if (S.painelNf && nf) {
+      var lista = {};
+      rs.forEach(function (r) { Object.keys(r.nfItens).forEach(function (k) { (lista[k] = lista[k] || { k: k, n: 0, por: [] }).n += r.nfItens[k]; lista[k].por.push([nomeCurto(r.u), r.nfItens[k]]); }); });
+      var arr = Object.keys(lista).map(function (k) { return lista[k]; }).sort(function (a, b) { return b.n - a.n; });
+      var max = arr.length ? arr[0].n : 1, mostra = S.painelNfTodas ? arr : arr.slice(0, 5);
+      var textoDe = function (k) { var p = k.split('|'), x = itensDa(p[0]).filter(function (i) { return i.id === p[1]; })[0]; return (x ? x.texto : p[1]) + (p[0] === 'forno' ? ' (forno)' : ''); };
+      box.appendChild(h('div', { class: 'painel-card nf-lista' },
+        h('h3', null, 'Tarefas que mais ficaram sem fazer'),
+        h('p', { class: 'apoio' }, (rs.length > 1 ? 'Todos os núcleos · ' : '') + fmt(nf) + (nf === 1 ? ' vez' : ' vezes') + ' no período'),
+        mostra.map(function (o) {
+          o.por.sort(function (a, b) { return b[1] - a[1]; });
+          return h('div', { class: 'nf-it' },
+            h('div', { class: 'nf-tt' }, h('span', null, textoDe(o.k)), h('b', null, o.n + '×')),
+            h('div', { class: 'nf-barra' }, h('i', { style: 'width:' + Math.max(4, Math.round(100 * o.n / max)) + '%' })),
+            h('div', { class: 'nf-por' }, o.por.map(function (q) { return h('span', null, q[0] + ' ' + q[1] + '×'); })));
+        }),
+        arr.length > 5 ? h('button', { type: 'button', class: 'btn texto', onclick: function () { S.painelNfTodas = !S.painelNfTodas; pintar(); } }, S.painelNfTodas ? 'Mostrar só as 5 primeiras' : 'Ver todas (' + arr.length + ')') : null));
+    }
+    /* por núcleo: % feita no período, dias, envio e hoje; toque abre o dia */
+    var ocorr = [];
+    box.appendChild(h('div', { class: 'painel-card' }, h('h3', null, 'Por núcleo'), rs.map(function (r) {
+      var u = r.u, ult = 0, p = r.t ? Math.floor(100 * r.ok / r.t) : 0;
       Object.keys(S.estado).forEach(function (k) {
         if (k.split('|')[0].split(':')[0] !== u.id) return;
         var e = S.estado[k]; if (e.rc > ult && e.s !== 'correcao' && e.por !== S.boot.nome) ult = e.rc;
       });
       [D, ontem, CL.addDays(D, -2)].forEach(function (d) {
-        itensDa('diaria').forEach(function (x) { if (x.tipo !== 'texto') return; var v = val(u.id, 'diaria', d, x.id); if (v && v.v) ocorr.push({ d: CL.br(d).slice(0, 5), t: v.v }); });
-        /* tarefas marcadas como não feitas, com o motivo */
+        itensDa('diaria').forEach(function (x) { if (x.tipo !== 'texto') return; var v = val(u.id, 'diaria', d, x.id); if (v && v.v) ocorr.push({ n: nomeCurto(u), d: CL.br(d).slice(0, 5), t: v.v }); });
         ['diaria', 'alojamento'].forEach(function (f) {
           var alvos = avsAtivos(u, f, d).map(function (av) { return { id: av.id, ref: d }; }); if (!alvos.length) return;
           itensDa(f).forEach(function (x) {
             var al = alvosDo(alvos, x);
             if (x.tipo !== 'check' || !al.length || situacao(al, f, x).s !== 'nf') return;
-            ocorr.push({ d: CL.br(d).slice(0, 5), t: 'Não feito — ' + x.texto + ': ' + (motivoDe(al[0], f, x).trim() || '(sem motivo)'), nf: true });
+            ocorr.push({ n: nomeCurto(u), d: CL.br(d).slice(0, 5), t: 'Não feito — ' + x.texto + ': ' + (motivoDe(al[0], f, x).trim() || '(sem motivo)') });
           });
         });
       });
-      function bloco(d, rot) {
-        var a = val(u.id, 'assinatura', d, 'ok'), linhas = [['Ficha diária', progressoDuplo(u, 'diaria', d)]];
-        if (avsAtivos(u, 'alojamento', d).length) linhas.push(['Alojamento', progressoDuplo(u, 'alojamento', d)]);
-        var fo = fornosAtivos(u, 'forno', d); if (fo.length) linhas.push(['Fornos', progressoAlvos(fo, 'forno')]);
-        avs.forEach(function (av) {
-          var f2 = CL.fases(S.boot.lotes, av.id, d), n = av.nome ? av.nome + ' · ' : '';
-        });
-        return [h('div', { class: 'sub' }, rot),
-          h('div', { class: 'linhas' }, linhas.map(function (l) { return h('div', { class: 'lin' }, h('span', null, l[0]), barra(l[1]), h('span', { class: 'n' }, l[1].f + '/' + l[1].t)); })),
-          h('div', { class: 'chips' }, a && CL.marcado(a.v) ? h('span', { class: 'chip ok' }, ic('feitoTudo'), 'Concluído ' + hora(a.t)) : h('span', { class: 'chip nao' }, ic('relogio'), 'Não concluído'))];
-      }
-      var ps = progresso(u.id, 'semanal', CL.mondayOf(D));
-      box.appendChild(h('div', { class: 'painel-card' },
-        h('h3', null, u.nome),
-        h('div', { class: 'resumo', style: 'margin:10px 0 4px' }, avs.map(function (av) { return blocoAviario(av, D); })),
-        bloco(D, 'Hoje'), bloco(ontem, 'Ontem'),
-        h('div', { class: 'sub' }, 'Semana'),
-        h('div', { class: 'linhas' }, h('div', { class: 'lin' }, h('span', null, 'Teste de motores'), barra(ps), h('span', { class: 'n' }, ps.f + '/' + ps.t))),
-        h('div', { class: 'chips' }, h('span', { class: 'chip' }, ic('nuvemOk'), ult ? 'Último envio ' + dataHora(ult) : 'Ainda sem envios')),
-        ocorr.length ? h('div', { class: 'ocorr' }, h('b', null, ic('alerta'), 'Ocorrências'), ocorr.map(function (o) { return h('div', null, h('b', { style: 'display:inline' }, o.d + ': '), o.t); })) : null,
-        h('div', { class: 'acoes' }, h('button', { class: 'btn tonal', onclick: function () { S.unidade = u.id; S.dia = D; S.diaAuto = true; navegar({ aba: 'dia', ficha: null }); } }, ic('dia'), 'Ver o dia'))));
-    });
+      var hj = progressoDuplo(u, 'diaria', D), ha = progressoDuplo(u, 'alojamento', D), fo = progressoAlvos(fornosAtivos(u, 'forno', D), 'forno');
+      var hf = hj.f + ha.f + fo.f, ht = hj.t + ha.t + fo.t, hc = concluidoEm(u, D);
+      return h('button', { type: 'button', class: 'nuc', onclick: function () { S.unidade = u.id; S.dia = D; S.diaAuto = true; navegar({ aba: 'dia', ficha: null }); } },
+        h('span', { class: 'anel' + (r.t && p >= 95 ? ' ok' : ''), style: '--v:' + p }, h('b', null, r.t ? p + '%' : '—')),
+        h('span', { class: 'nuc-tx' }, h('b', null, u.nome), h('small', null, ladoAviarios(u, D)),
+          h('small', null, r.dias ? r.conc + ' de ' + r.dias + ' dias · ' + r.nf + (r.nf === 1 ? ' não feita' : ' não feitas') : 'sem dias no período'),
+          h('small', null, ult ? 'Último envio ' + dataHora(ult) : 'Ainda sem envios')),
+        h('span', { class: 'nuc-hoje' + (hc ? ' ok' : '') }, hc ? 'hoje ✓' : 'hoje ' + hf + '/' + ht));
+    })));
+    box.appendChild(h('div', { class: 'painel-card oc' + (S.painelOc ? ' aberto' : '') },
+      h('button', { type: 'button', class: 'oc-cab', 'aria-expanded': String(!!S.painelOc), disabled: !ocorr.length, onclick: function () { S.painelOc = !S.painelOc; pintar(); } },
+        ic('alerta'), h('b', null, 'Ocorrências'), h('span', { class: 'oc-n' }, String(ocorr.length)), h('small', null, ocorr.length ? (S.painelOc ? 'ocultar' : 'ver · últimos 3 dias') : 'nenhuma nos últimos 3 dias')),
+      S.painelOc && ocorr.length ? h('div', { class: 'oc-lista' }, ocorr.map(function (o) { return h('div', null, h('b', null, o.n + ' · ' + o.d + ': '), o.t); })) : null));
     return box;
   }
 
