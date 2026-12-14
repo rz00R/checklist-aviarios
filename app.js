@@ -1,7 +1,7 @@
 /* Checklist dos Aviários — app do celular (Material Design 3) */
 (function () {
   'use strict';
-  var VERSAO = 'v76';   // igual ao <meta name="versao-pagina"> do index.html e ao CACHE do sw.js
+  var VERSAO = 'v79';   // igual ao <meta name="versao-pagina"> do index.html e ao CACHE do sw.js
   var DIAS = ['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom'];
   var SEMANAL_PADRAO = '2026-12-16';
   var S = {
@@ -215,7 +215,67 @@
     pintar();
   }
 
+  /* ---------- motivo pendente ----------
+     Marcou ✕ (não feito): até escrever o motivo, não marca outra tarefa, não sai da ficha e, se o app for fechado,
+     ao abrir de novo volta direto para essa tarefa. Fica guardado no celular (localStorage). */
+  var PEND = 'checklist-motivo-pendente';
+  function lerPend() { try { return JSON.parse(localStorage.getItem(PEND) || 'null'); } catch (e) { return null; } }
+  function gravarPend(p) { try { if (p) localStorage.setItem(PEND, JSON.stringify(p)); else localStorage.removeItem(PEND); } catch (e) {} }
+  function pendAtivo() {
+    var p = lerPend(); if (!p || !S.boot) return null;
+    var x = itensDa(p.f).filter(function (i) { return i.id === p.i; })[0];
+    if (!x || !p.alvos || !p.alvos.length || (S.cfg && p.c !== S.cfg.c)) { gravarPend(null); return null; }
+    var foco = document.activeElement;                                   // motivo digitado e ainda não salvo: salva agora
+    if (foco && foco.closest && foco.closest('.motivo') && foco.value && foco.value.trim()) foco.blur();
+    var st = situacao(p.alvos, p.f, x);
+    if (st.s !== 'nf' || !st.semMotivo || !p.alvos.some(function (a) { return editavel(a.id, p.f, a.ref); })) { gravarPend(null); return null; }
+    return p;
+  }
+  /* depois de marcar uma tarefa: ficou ✕ sem motivo? vira a pendência (e o cursor vai para o motivo) */
+  function conferirPend(alvos, ficha, x) {
+    var st = situacao(alvos, ficha, x), p = lerPend(), outra = pendAtivo();
+    if (outra && !(outra.f === ficha && outra.i === x.id && outra.D === alvos[0].ref)) return;   // a marcação foi barrada
+    if (st.s === 'nf' && st.semMotivo) {
+      gravarPend({ c: S.cfg && S.cfg.c, u: S.unidade, D: alvos[0].ref, f: ficha, i: x.id, tela: S.ficha, aba: S.aba,
+        alvos: alvos.map(function (a) { return { id: a.id, ref: a.ref }; }) });
+      setTimeout(function () { focarMotivo(x.id, false); }, 60);
+    } else if (p && p.f === ficha && p.i === x.id && p.D === alvos[0].ref) gravarPend(null);
+  }
+  function focarMotivo(id, piscar) {
+    var inp = document.querySelector('[data-item="' + id + '"] .motivo input');
+    if (!inp) return false;
+    var lab = inp.closest('.motivo');
+    lab.scrollIntoView({ block: 'center', behavior: piscar ? 'smooth' : 'auto' });
+    if (piscar) { lab.classList.remove('chama'); void lab.offsetWidth; lab.classList.add('chama'); }
+    try { inp.focus({ preventScroll: true }); } catch (e) { inp.focus(); }
+    return true;
+  }
+  function avisoRapido(msg) {
+    var el = document.getElementById('aviso-rapido');
+    if (!el) { el = h('div', { id: 'aviso-rapido', role: 'alert' }); document.body.appendChild(el); }
+    el.textContent = msg; el.classList.add('vis');
+    clearTimeout(S.tAviso); S.tAviso = setTimeout(function () { el.classList.remove('vis'); }, 3500);
+  }
+  /* leva a pessoa até a tarefa pendente (abrindo o dia e a ficha, se preciso) */
+  function irParaPend(p) {
+    avisoRapido('Antes de continuar, escreva o motivo da tarefa não feita.');
+    if (focarMotivo(p.i, true)) return;
+    S.unidade = p.u; S.dia = p.D; S.diaAuto = p.D === hoje();
+    var alvo = { nav: 1, aba: gestor() ? 'dia' : (p.aba || S.aba), ficha: p.tela };
+    var c = nivel({ aba: S.aba, ficha: S.ficha }), n = nivel(alvo);
+    for (var k = c; k < n; k++) history.pushState(alvo, ''); if (n <= c) history.replaceState(alvo, '');
+    aplicarNav(alvo);
+    setTimeout(function () { focarMotivo(p.i, true); }, 80);
+  }
+  /* true = bloqueado (e já avisou e levou até a tarefa) */
+  function travadoPorMotivo(ops) {
+    var p = pendAtivo(); if (!p) return false;
+    if (ops && ops.every(function (o) { return o.f === p.f && o.r === p.D && (o.i === p.i || o.i === p.i + '#m'); })) return false;
+    irParaPend(p); return true;
+  }
+
   async function marcarVarios(lista) {
+    if (travadoPorMotivo(lista.map(function (o) { return { f: o.f, r: o.r, i: o.i }; }))) return;
     var t = Date.now(), ops = lista.map(function (o) { return { id: uuid(), u: o.u, f: o.f, r: o.r, i: o.i, v: String(o.v), t: t }; });
     ops.forEach(function (op) { S.fila[CL.chave(op.u, op.f, op.r, op.i)] = op; S.filaN++; });
     S.marcouEm = Date.now();
@@ -226,6 +286,7 @@
   }
 
   async function marcar(u, f, r, i, v, adiar) {
+    if (travadoPorMotivo([{ f: f, r: r, i: i }])) return;
     var op = { id: uuid(), u: u, f: f, r: r, i: i, v: String(v), t: Date.now() };
     S.fila[CL.chave(u, f, r, i)] = op; S.filaN++; S.marcouEm = Date.now();   // já vale na tela antes de gravar no celular
     var gravado = Core.enfileirar(op);
@@ -260,6 +321,9 @@
     sub.textContent = S.boot ? (gestor() ? S.boot.nome + (admin() ? '' : ' · consulta') : (unidadeAtual() || {}).nome + ' · ' + S.boot.nome) : '';
     ajustarTitulos();
     window.scrollTo(0, y);
+    if (!S.pendVisto && S.boot && S.cfg && S.cfg.c) {                   // abriu o app com um ✕ sem motivo: vai direto para ele
+      S.pendVisto = true; var pend = pendAtivo(); if (pend) setTimeout(function () { irParaPend(pend); }, 0);
+    }
     if (window.aplicarTema) window.aplicarTema();
   }
 
@@ -440,7 +504,7 @@
       h('h2', null, ola + ', ' + primeiroNome(S.boot.nome) + '!')));
     wrap.appendChild(cartaoDias(D, u));
     if (modoAdmin || us.length > 1) wrap.appendChild(h('div', { class: 'topo' },
-      us.length > 1 ? h('select', { class: 'campo', 'aria-label': 'Núcleo', onchange: function (e) { S.unidade = e.target.value; S.diasAncora = null; e.target.blur(); pintar(); } },
+      us.length > 1 ? h('select', { class: 'campo', 'aria-label': 'Núcleo', onchange: function (e) { if (travadoPorMotivo()) { e.target.value = S.unidade; return; } S.unidade = e.target.value; S.diasAncora = null; e.target.blur(); pintar(); } },
         us.map(function (x) { return h('option', { value: x.id, selected: x.id === u.id }, x.nome); })) : h('h2', { class: 'titulo-l' }, u.nome),
       modoAdmin && admin() ? h('label', { class: 'troca' }, h('input', { type: 'checkbox', checked: S.corrigir, onchange: function (e) { S.corrigir = e.target.checked; pintar(); } }), h('span', { class: 'switch' }), 'Corrigir') : null));
     wrap.appendChild(faixaDia(u, D, tf, tt, emAberto, soma.sm));
@@ -519,6 +583,7 @@
   window.__verLista = function () { navegar({ ficha: '*' }); };
   function aplicarNav(st) { S.aba = st.aba; S.ficha = st.ficha || null; saiuDaVisita(); pintar(); window.scrollTo(0, 0); }
   function navegar(novo) {
+    if (travadoPorMotivo()) return;
     novo = { nav: 1, aba: novo.aba || S.aba, ficha: novo.ficha === undefined ? S.ficha : novo.ficha };
     var c = nivel({ aba: S.aba, ficha: S.ficha }), n = nivel(novo);
     if (n < c && (history.state && history.state.nav)) { S.navAlvo = novo; history.go(n - c); return; }
@@ -529,6 +594,8 @@
     if (S.ignorarPop) { S.ignorarPop = false; return; }
     if (S.dlgAberto) { S.dlgAberto = false; document.getElementById('dialogo').textContent = ''; return; }
     if (S.navAlvo) { var alvo = S.navAlvo; S.navAlvo = null; history.replaceState(alvo, ''); aplicarNav(alvo); return; }
+    var pend = pendAtivo();
+    if (pend) { history.pushState({ nav: 1, aba: S.aba, ficha: S.ficha }, ''); irParaPend(pend); return; }   // voltar do celular: fica na tarefa
     var st = e.state && e.state.nav ? e.state : { aba: gestor() ? 'painel' : 'dia', ficha: null };
     aplicarNav(st);
   });
@@ -699,7 +766,7 @@
       linha.appendChild(h('button', {
         class: 'dia' + (d === D ? ' sel' : '') + (ok ? ' ok' : '') + (perdido ? ' perdido' : '') + (aberto ? '' : ' fechado'), role: 'tab', 'aria-selected': d === D ? 'true' : 'false',
         'aria-label': CL.br(d) + (ok ? ', concluído' : perdido ? ', não concluído' : ''), 'data-dia': d,
-        onclick: function () { S.dia = d; S.diaAuto = d === hoje(); if (S.ficha !== '*') S.ficha = null; pintar(); }
+        onclick: function () { if (travadoPorMotivo()) return; S.dia = d; S.diaAuto = d === hoje(); if (S.ficha !== '*') S.ficha = null; pintar(); }
       }, h('span', { class: 'bola' }, ok ? ic('check') : perdido ? ic('fechar') : null), h('b', null, rotSemana), h('small', { class: 'dt' }, rotData)));
     });
     /* posição da rolagem: a que a pessoa deixou, ou o dia escolhido encostado à direita */
@@ -772,13 +839,13 @@
     var proximo = iguais ? proxValor(seq, sv[0]) : '1';
     function alterna(lista, v) {
       lista = lista.filter(function (a) { return pd[alvos.indexOf(a)]; });
-      if (lista.length) marcarVarios(lista.map(function (a) { return { u: a.id, f: ficha, r: a.ref, i: x.id, v: v }; }));
+      if (lista.length) { marcarVarios(lista.map(function (a) { return { u: a.id, f: ficha, r: a.ref, i: x.id, v: v }; })); conferirPend(alvos, ficha, x); }
     }
     function tocaAviario(i) {
       var mud = [{ a: alvos[i], v: CL.respondido(sv[i]) ? proxValor(seq, sv[i]) : '1' }];
       alvos.forEach(function (a, k) { if (k !== i && !CL.respondido(sv[k])) mud.push({ a: a, v: '1' }); });   // sem aviário em branco
       mud = mud.filter(function (m) { return pd[alvos.indexOf(m.a)]; });
-      if (mud.length) marcarVarios(mud.map(function (m) { return { u: m.a.id, f: ficha, r: m.a.ref, i: x.id, v: m.v }; }));
+      if (mud.length) { marcarVarios(mud.map(function (m) { return { u: m.a.id, f: ficha, r: m.a.ref, i: x.id, v: m.v }; })); conferirPend(alvos, ficha, x); }
     }
     var ultimo = vs.filter(function (v, i) { return v && (CL.respondido(sv[i]) || v.pend); }).sort(function (a, b) { return (b.pend ? 1 : 0) - (a.pend ? 1 : 0) || b.t - a.t; })[0];
     var temNf = todosNf || (tudoResp && algumNf);   // um aviário feito e o outro não feito: mostra o ✕ (os botões dizem qual)
@@ -807,7 +874,7 @@
       h('span', null, ic('fechar', 'p'), 'Por que não foi feito? *'),
       h('input', { type: 'text', class: 'campo', maxlength: 200, value: atual, disabled: !pode, placeholder: 'Escreva o motivo',
         onclick: function (e) { e.stopPropagation(); },
-        onchange: function (e) { var v = e.target.value.trim(); if (v !== atual.trim()) { atual = v; marcar(alvo.id, ficha, alvo.ref, x.id + '#m', v, true); } } }));
+        onchange: function (e) { var v = e.target.value.trim(); if (v !== atual.trim()) { atual = v; marcar(alvo.id, ficha, alvo.ref, x.id + '#m', v, true); if (v) { var p = lerPend(); if (p && p.f === ficha && p.i === x.id && p.D === alvo.ref) gravarPend(null); } } } }));
   }
 
   /* Fornos: 2 por aviário, só dos aviários em aquecimento no dia */
@@ -906,7 +973,7 @@
       var prox = CL.respondido(atual) ? proxValor(proximaSeq(x), String(atual)) : '1';
       return h('div', { class: 'item-campo', 'data-item': x.id },
         h('label', { class: 'item' + (ok ? ' ok' : '') + (nfeito ? ' com-nf' : '') + (pode ? '' : ' bloq') },
-          h('input', { type: 'checkbox', checked: ok, disabled: !pode, onchange: function () { marcar(u.id, ficha, ref, x.id, prox); } }),
+          h('input', { type: 'checkbox', checked: ok, disabled: !pode, onchange: function (e) { if (travadoPorMotivo([{ f: ficha, r: ref, i: x.id }])) { e.target.checked = ok; return; } marcar(u.id, ficha, ref, x.id, prox); conferirPend([{ id: u.id, ref: ref }], ficha, x); } }),
           h('span', { class: 'cb' + (naoAplica ? ' na' : nfeito ? ' nf' : '') }, ic(naoAplica ? 'menos' : nfeito ? 'fechar' : 'check')),
           h('span', { class: 'txt' }, x.texto, ok || nfeito || (v && v.pend) ? meta(v) : null)),
         nfeito ? campoMotivo({ id: u.id, ref: ref }, ficha, x, pode) : null);
@@ -1195,7 +1262,7 @@
       });
       var hj = progressoDuplo(u, 'diaria', D), ha = progressoDuplo(u, 'alojamento', D), fo = progressoAlvos(fornosAtivos(u, 'forno', D), 'forno');
       var hf = hj.f + ha.f + fo.f, ht = hj.t + ha.t + fo.t, hc = concluidoEm(u, D);
-      return h('button', { type: 'button', class: 'nuc', onclick: function () { S.unidade = u.id; S.dia = D; S.diaAuto = true; navegar({ aba: 'dia', ficha: null }); } },
+      return h('button', { type: 'button', class: 'nuc', onclick: function () { if (travadoPorMotivo()) return; S.unidade = u.id; S.dia = D; S.diaAuto = true; navegar({ aba: 'dia', ficha: null }); } },
         h('span', { class: 'anel' + (r.t && p >= 95 ? ' ok' : ''), style: '--v:' + p }, h('b', null, r.t ? p + '%' : '—')),
         h('span', { class: 'nuc-tx' }, h('b', null, u.nome), h('small', null, ladoAviarios(u, D)),
           h('small', null, r.dias ? r.conc + ' de ' + r.dias + ' dias · ' + r.nf + (r.nf === 1 ? ' não feita' : ' não feitas') : 'sem dias no período'),
@@ -1607,8 +1674,9 @@
     window.addEventListener('beforeinstallprompt', function (e) { e.preventDefault(); S.instalar = e; mostrarInstalar(); });
     mostrarInstalar();
     document.getElementById('sair').addEventListener('click', function () {
+      if (travadoPorMotivo()) return;
       dialogo('Trocar de código?', S.filaN ? 'Ainda há ' + S.filaN + ' marcação(ões) sem enviar — elas serão perdidas.' : 'Este celular vai sair do código atual.', null, 'Trocar', async function () {
-        await Core.limpar(); location.hash = ''; location.reload();
+        await Core.limpar(); gravarPend(null); location.hash = ''; location.reload();
       });
     });
   }
