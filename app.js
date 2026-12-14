@@ -1,7 +1,7 @@
 /* Checklist dos Aviários — app do celular (Material Design 3) */
 (function () {
   'use strict';
-  var VERSAO = 'v79';   // igual ao <meta name="versao-pagina"> do index.html e ao CACHE do sw.js
+  var VERSAO = 'v81';   // igual ao <meta name="versao-pagina"> do index.html e ao CACHE do sw.js
   var DIAS = ['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom'];
   var SEMANAL_PADRAO = '2026-12-16';
   var S = {
@@ -220,7 +220,11 @@
      ao abrir de novo volta direto para essa tarefa. Fica guardado no celular (localStorage). */
   var PEND = 'checklist-motivo-pendente';
   function lerPend() { try { return JSON.parse(localStorage.getItem(PEND) || 'null'); } catch (e) { return null; } }
-  function gravarPend(p) { try { if (p) localStorage.setItem(PEND, JSON.stringify(p)); else localStorage.removeItem(PEND); } catch (e) {} }
+  function gravarPend(p) {
+    try { if (p) localStorage.setItem(PEND, JSON.stringify(p)); else localStorage.removeItem(PEND); } catch (e) {}
+    /* resolvida: tira a entrada extra do histórico, para o próximo "voltar" sair da ficha normalmente */
+    if (!p && S.travaArmada && history.state && history.state.trava) { S.travaArmada = false; S.ignorarPop = true; history.back(); }
+  }
   function pendAtivo() {
     var p = lerPend(); if (!p || !S.boot) return null;
     var x = itensDa(p.f).filter(function (i) { return i.id === p.i; })[0];
@@ -228,7 +232,8 @@
     var foco = document.activeElement;                                   // motivo digitado e ainda não salvo: salva agora
     if (foco && foco.closest && foco.closest('.motivo') && foco.value && foco.value.trim()) foco.blur();
     var st = situacao(p.alvos, p.f, x);
-    if (st.s !== 'nf' || !st.semMotivo || !p.alvos.some(function (a) { return editavel(a.id, p.f, a.ref); })) { gravarPend(null); return null; }
+    var pode = gestor() ? admin() : p.alvos.some(function (a) { return editavel(a.id, p.f, a.ref); });   // responsável: vale com ou sem o Corrigir ligado
+    if (st.s !== 'nf' || !st.semMotivo || !pode) { gravarPend(null); return null; }
     return p;
   }
   /* depois de marcar uma tarefa: ficou ✕ sem motivo? vira a pendência (e o cursor vai para o motivo) */
@@ -236,8 +241,9 @@
     var st = situacao(alvos, ficha, x), p = lerPend(), outra = pendAtivo();
     if (outra && !(outra.f === ficha && outra.i === x.id && outra.D === alvos[0].ref)) return;   // a marcação foi barrada
     if (st.s === 'nf' && st.semMotivo) {
-      gravarPend({ c: S.cfg && S.cfg.c, u: S.unidade, D: alvos[0].ref, f: ficha, i: x.id, tela: S.ficha, aba: S.aba,
+      gravarPend({ c: S.cfg && S.cfg.c, u: S.unidade, dia: S.dia, D: alvos[0].ref, f: ficha, i: x.id, tela: S.ficha, aba: S.aba,
         alvos: alvos.map(function (a) { return { id: a.id, ref: a.ref }; }) });
+      armarTrava();
       setTimeout(function () { focarMotivo(x.id, false); }, 60);
     } else if (p && p.f === ficha && p.i === x.id && p.D === alvos[0].ref) gravarPend(null);
   }
@@ -258,15 +264,26 @@
   }
   /* leva a pessoa até a tarefa pendente (abrindo o dia e a ficha, se preciso) */
   function irParaPend(p) {
+    if (gestor() && admin() && !S.corrigir) { S.corrigir = true; pintar(true); }   // o motivo do responsável é escrito no modo Corrigir
+    armarTrava();
     avisoRapido('Antes de continuar, escreva o motivo da tarefa não feita.');
     if (focarMotivo(p.i, true)) return;
-    S.unidade = p.u; S.dia = p.D; S.diaAuto = p.D === hoje();
+    S.unidade = p.u; if (p.dia) { S.dia = p.dia; S.diaAuto = p.dia === hoje(); }
     var alvo = { nav: 1, aba: gestor() ? 'dia' : (p.aba || S.aba), ficha: p.tela };
     var c = nivel({ aba: S.aba, ficha: S.ficha }), n = nivel(alvo);
     for (var k = c; k < n; k++) history.pushState(alvo, ''); if (n <= c) history.replaceState(alvo, '');
     aplicarNav(alvo);
     setTimeout(function () { focarMotivo(p.i, true); }, 80);
   }
+  /* Entrada extra no histórico, criada durante um toque: o gesto "voltar" consome ela e a pessoa continua na tarefa.
+     (Entradas criadas sem toque o Chrome do celular pula, e aí o voltar fecharia o app.) */
+  function armarTrava() {
+    if (S.travaArmada || !navigator.userActivation || !navigator.userActivation.isActive) return;
+    S.travaArmada = true; history.pushState({ nav: 1, aba: S.aba, ficha: S.ficha, trava: 1 }, '');
+  }
+  ['pointerdown', 'keydown'].forEach(function (ev) {
+    document.addEventListener(ev, function () { if (lerPend() && S.ficha) setTimeout(function () { if (pendAtivo()) armarTrava(); }, 0); }, true);
+  });
   /* true = bloqueado (e já avisou e levou até a tarefa) */
   function travadoPorMotivo(ops) {
     var p = pendAtivo(); if (!p) return false;
@@ -298,10 +315,10 @@
   }
 
   /* ---------- pintura ---------- */
-  function pintar() {
+  function pintar(forcar) {
     var ativo = document.activeElement;
     /* não redesenha enquanto a pessoa digita (perderia o texto); lista de escolha e data podem redesenhar na hora */
-    var digitando = ativo && (ativo.tagName === 'TEXTAREA' || (ativo.tagName === 'INPUT' && /^(text|search|number|tel|email)$/.test(ativo.type)));
+    var digitando = forcar !== true && ativo && (ativo.tagName === 'TEXTAREA' || (ativo.tagName === 'INPUT' && /^(text|search|number|tel|email)$/.test(ativo.type)));
     if (digitando && document.getElementById('principal').contains(ativo)) {
       S.renderPendente = true; pintarStatus(); return;
     }
@@ -506,7 +523,7 @@
     if (modoAdmin || us.length > 1) wrap.appendChild(h('div', { class: 'topo' },
       us.length > 1 ? h('select', { class: 'campo', 'aria-label': 'Núcleo', onchange: function (e) { if (travadoPorMotivo()) { e.target.value = S.unidade; return; } S.unidade = e.target.value; S.diasAncora = null; e.target.blur(); pintar(); } },
         us.map(function (x) { return h('option', { value: x.id, selected: x.id === u.id }, x.nome); })) : h('h2', { class: 'titulo-l' }, u.nome),
-      modoAdmin && admin() ? h('label', { class: 'troca' }, h('input', { type: 'checkbox', checked: S.corrigir, onchange: function (e) { S.corrigir = e.target.checked; pintar(); } }), h('span', { class: 'switch' }), 'Corrigir') : null));
+      modoAdmin && admin() ? h('label', { class: 'troca' }, h('input', { type: 'checkbox', checked: S.corrigir, onchange: function (e) { if (!e.target.checked && travadoPorMotivo()) { e.target.checked = true; return; } S.corrigir = e.target.checked; pintar(); } }), h('span', { class: 'switch' }), 'Corrigir') : null));
     wrap.appendChild(faixaDia(u, D, tf, tt, emAberto, soma.sm));
     if (S.ficha === '*') {
       wrap.appendChild(h('div', { class: 'resumo' }, avs.map(function (av) { return blocoAviario(av, D); })));
@@ -581,7 +598,7 @@
   function nivel(st) { var n = 0; if (gestor() && st.aba !== 'painel') n++; if (st.ficha && (!gestor() || st.aba === 'dia')) n++; return n; }
   /* lista com todas as fichas abertas: saiu da tela; fica só para os testes automáticos */
   window.__verLista = function () { navegar({ ficha: '*' }); };
-  function aplicarNav(st) { S.aba = st.aba; S.ficha = st.ficha || null; saiuDaVisita(); pintar(); window.scrollTo(0, 0); }
+  function aplicarNav(st) { var f = document.activeElement; if (f && f.blur && document.getElementById('principal').contains(f)) f.blur(); S.aba = st.aba; S.ficha = st.ficha || null; saiuDaVisita(); pintar(); window.scrollTo(0, 0); }
   function navegar(novo) {
     if (travadoPorMotivo()) return;
     novo = { nav: 1, aba: novo.aba || S.aba, ficha: novo.ficha === undefined ? S.ficha : novo.ficha };
@@ -595,7 +612,11 @@
     if (S.dlgAberto) { S.dlgAberto = false; document.getElementById('dialogo').textContent = ''; return; }
     if (S.navAlvo) { var alvo = S.navAlvo; S.navAlvo = null; history.replaceState(alvo, ''); aplicarNav(alvo); return; }
     var pend = pendAtivo();
-    if (pend) { history.pushState({ nav: 1, aba: S.aba, ficha: S.ficha }, ''); irParaPend(pend); return; }   // voltar do celular: fica na tarefa
+    if (pend) {                                                           // voltar do celular: fica na tarefa
+      if (S.travaArmada) S.travaArmada = false; else history.pushState({ nav: 1, aba: S.aba, ficha: S.ficha }, '');
+      irParaPend(pend); return;
+    }
+    S.travaArmada = false;
     var st = e.state && e.state.nav ? e.state : { aba: gestor() ? 'painel' : 'dia', ficha: null };
     aplicarNav(st);
   });
@@ -869,7 +890,8 @@
 
   /* Motivo obrigatório quando a tarefa foi marcada como não feita */
   function campoMotivo(alvo, ficha, x, pode) {
-    var atual = motivoDe(alvo, ficha, x);
+    var atual = motivoDe(alvo, ficha, x), pend = lerPend();
+    if (pend && pend.f === ficha && pend.i === x.id && pend.D === alvo.ref && (!gestor() || admin())) pode = true;   // nunca trava sem saída
     return h('label', { class: 'motivo' + (atual.trim() ? '' : ' falta') },
       h('span', null, ic('fechar', 'p'), 'Por que não foi feito? *'),
       h('input', { type: 'text', class: 'campo', maxlength: 200, value: atual, disabled: !pode, placeholder: 'Escreva o motivo',
