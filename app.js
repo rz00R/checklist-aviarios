@@ -1,7 +1,7 @@
 /* Checklist dos Aviários — app do celular (Material Design 3) */
 (function () {
   'use strict';
-  var VERSAO = 'v82';   // igual ao <meta name="versao-pagina"> do index.html e ao CACHE do sw.js
+  var VERSAO = 'v83';   // igual ao <meta name="versao-pagina"> do index.html e ao CACHE do sw.js
   var DIAS = ['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom'];
   var SEMANAL_PADRAO = '2026-12-16';
   var S = {
@@ -1312,36 +1312,75 @@
       var r = await fetch(cfg.api, { method: 'POST', body: JSON.stringify({ c: cfg.c, lote: { u: u, lote: lote, campos: campos }, boot: true, desde: (await Core.get('cursor')) || 0 }) });
       var j = await r.json(); if (!j.ok) throw new Error(j.erro);
       await Core.put('boot', j.boot);
-      await carregar(); pintar();
-    } catch (e) { dialogo('Não salvou', String(e.message || e)); }
+      await carregar(); pintar(); return true;
+    } catch (e) { dialogo('Não salvou', String(e.message || e)); return false; }
   }
 
+  /* Lotes: um cartão por núcleo (na ordem da aba Unidades); ao abrir, um bloco por aviário com os lotes já abertos, datas em grade */
+  function fimVazioDe(rs, i) { var r = rs[i], n = rs[i + 1]; return r.fimVazio || (n && n.aloj ? CL.addDays(n.aloj, -1) : null); }   // igual ao CL.fimVazio
+  function situacaoLote(av, l, D) {
+    var fs = CL.fases(S.boot.lotes, av.id, D), rs = CL.lotesDa(S.boot.lotes, av.id), i = -1;
+    rs.forEach(function (r, k) { if (r.lote === l.lote) i = k; });
+    if (fs.alojado && fs.alojado.lote === l.lote) return { t: idadeLote(D, l.aloj), c: 'ativo' };
+    if (fs.apanha && fs.apanha.lote === l.lote) return { t: 'apanha / vazio', c: 'ativo' };
+    if (fs.preparacao && fs.preparacao.lote === l.lote) return { t: 'preparação', c: 'ativo' };
+    if (!l.prep && !l.aloj && !l.apanha) return { t: 'sem datas', c: '' };
+    var fv = i >= 0 ? fimVazioDe(rs, i) : null;
+    if ((fv && D > fv) || (l.apanha && D >= l.apanha)) return { t: 'encerrado', c: '' };
+    return { t: 'próximo', c: '' };
+  }
   function telaLotes() {
+    var D = hoje();
     var box = h('div', null, h('h2', { class: 'titulo-l' }, 'Datas dos lotes'),
-      h('p', { class: 'apoio', style: 'margin:0 0 8px' }, 'As fichas que aparecem para cada aviário dependem destas datas. Altere quando a Seara confirmar.'));
-    var campos = [['prep', 'Início da preparação'], ['aloj', 'Alojamento'], ['fimForno', 'Fim do forno (vazio = 15 dias)'], ['apanha', 'Início da apanha'], ['fimVazio', 'Fim do vazio sanitário']];
+      h('p', { class: 'apoio', style: 'margin:0 0 8px' }, 'As fichas de cada aviário seguem estas datas. Apanha = dia em que o carregamento termina (início + 12 h); a preparação do próximo lote começa no dia seguinte e é preenchida sozinha.'));
+    var campos = [['prep', 'Preparação'], ['aloj', 'Alojamento'], ['fimForno', 'Fim do forno'], ['apanha', 'Apanha'], ['fimVazio', 'Fim do vazio']];
     S.boot.unidades.forEach(function (u) {
-      aviariosDe(u).forEach(function (av) {
-        var ls = CL.lotesDa(S.boot.lotes, av.id).slice(-2);
-        var ul = ls[ls.length - 1], resumo = ul ? 'Lote ' + ul.lote + (ul.aloj ? ' · alojado em ' + CL.br(ul.aloj) : ul.prep ? ' · preparação em ' + CL.br(ul.prep) : ' · sem datas') : 'Nenhum lote cadastrado';
-        var card = h('details', { class: 'painel-card lote-card', open: !!S.lotesAbertos[av.id] },
-          h('summary', null, h('span', { class: 'tl' }, h('b', null, u.nome + (av.nome ? ' · ' + av.nome : '')), h('small', null, resumo)), ic('seta', 'seta')));
-        card.addEventListener('toggle', function () { if (card.open) S.lotesAbertos[av.id] = 1; else delete S.lotesAbertos[av.id]; });
+      var avs = aviariosDe(u);
+      var resumo = avs.map(function (av) {
+        var ls = CL.lotesDa(S.boot.lotes, av.id), at = null;
+        ls.forEach(function (l) { if (situacaoLote(av, l, D).c) at = l; });
+        return (av.nome || 'Aviário') + ' ' + (at ? situacaoLote(av, at, D).t : 'sem lote');
+      }).join(' · ');
+      var card = h('details', { class: 'painel-card lote-card', 'data-u': u.id, open: !!S.lotesAbertos[u.id] },
+        h('summary', null, h('span', { class: 'tl' }, h('b', null, u.nome), h('small', null, resumo)), ic('seta', 'seta')));
+      card.addEventListener('toggle', function () {
+        if (card.open) {   // um núcleo aberto por vez
+          S.lotesAbertos = {}; S.lotesAbertos[u.id] = 1;
+          Array.prototype.forEach.call(document.querySelectorAll('.lote-card[open]'), function (o) { if (o !== card) o.open = false; });
+        } else delete S.lotesAbertos[u.id];
+      });
+      avs.forEach(function (av) {
+        var todos = CL.lotesDa(S.boot.lotes, av.id), ls = todos.slice(-2);
+        var bloco = h('div', { class: 'av-lotes', 'data-av': av.id }, h('div', { class: 'av-tit' }, h('b', null, av.nome || 'Aviário')));
         ls.forEach(function (l) {
-          card.appendChild(h('div', { class: 'sub' }, 'Lote ' + l.lote));
+          var st = situacaoLote(av, l, D), k = todos.indexOf(l), prox = todos[k + 1];
+          var grade = h('div', { class: 'datas' });
           campos.forEach(function (c) {
-            card.appendChild(h('label', { class: 'campo-wrap', style: 'padding:8px 0' }, h('span', null, c[1]),
-              h('input', { type: 'date', class: 'campo', value: l[c[0]] || '', onchange: function (e) { var o = {}; o[c[0]] = e.target.value; salvarLote(av.id, l.lote, o); } })));
+            var auto = c[0] === 'fimForno' && !l.fimForno && l.aloj ? CL.fimForno(l) : c[0] === 'fimVazio' && !l.fimVazio ? fimVazioDe(todos, k) : null;
+            var val = l[c[0]], mostra = val ? CL.br(val) : auto ? 'auto ' + CL.br(auto).slice(0, 5) : '—';
+            grade.appendChild(h('label', { class: 'dt-campo' + (val ? ' cheio' : '') }, h('span', null, c[1]), h('b', { class: 'val' }, mostra),
+              h('input', { type: 'date', value: val || '', 'data-campo': c[0], 'aria-label': c[1],
+                onclick: function (e) { try { if (e.target.showPicker && !/Android|iPhone|iPad/i.test(navigator.userAgent)) e.target.showPicker(); } catch (_) {} },
+                onchange: async function (e) {
+                var v = e.target.value, o = {}; o[c[0]] = v;
+                var foi = await salvarLote(av.id, l.lote, o);
+                /* preparação do próximo lote = dia seguinte à apanha (só se ainda estiver em branco) */
+                if (foi && c[0] === 'apanha' && v && prox && !prox.prep) await salvarLote(av.id, prox.lote, { prep: CL.addDays(v, 1) });
+              } })));
           });
+          bloco.appendChild(h('div', { class: 'lote-mini', 'data-lote': l.lote },
+            h('div', { class: 'cab' }, h('b', null, 'Lote ' + l.lote), h('span', { class: 'st ' + st.c }, st.t)), grade));
         });
-        var ult = ls.length ? Number(ls[ls.length - 1].lote) : 0, prox = ult ? String(ult + 1) : '';
-        card.appendChild(h('div', { class: 'acoes' }, h('button', { class: 'btn tonal', onclick: function () {
-          dialogo('Próximo lote', u.nome + (av.nome ? ' · ' + av.nome : '') + ' — número com 4 dígitos (ano + sequência).', { valor: prox, inputmode: 'numeric', placeholder: '2607' }, 'Cadastrar', function (n) {
+        if (!ls.length) bloco.appendChild(h('p', { class: 'apoio', style: 'margin:6px 0 0' }, 'Nenhum lote cadastrado.'));
+        var ult = ls.length ? Number(ls[ls.length - 1].lote) : 0, num = ult ? String(ult + 1) : '';
+        bloco.appendChild(h('button', { class: 'btn texto novo-lote', onclick: function () {
+          dialogo('Próximo lote', u.nome + (av.nome ? ' · ' + av.nome : '') + ' — número com 4 dígitos (ano + sequência).', { valor: num, inputmode: 'numeric', placeholder: '2607' }, 'Cadastrar', function (n) {
             if (/^\d{4}$/.test(n)) salvarLote(av.id, n, {}); else dialogo('Número inválido', 'Use 4 dígitos, por exemplo 2607.');
           });
-        } }, ic('mais'), 'Cadastrar próximo lote')));
-        box.appendChild(card);
+        } }, ic('mais', 'p'), 'Cadastrar próximo lote'));
+        card.appendChild(bloco);
       });
+      box.appendChild(card);
     });
     return box;
   }
