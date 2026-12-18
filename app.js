@@ -1,7 +1,7 @@
 /* Checklist dos Aviários — app do celular (Material Design 3) */
 (function () {
   'use strict';
-  var VERSAO = 'v84';   // igual ao <meta name="versao-pagina"> do index.html e ao CACHE do sw.js
+  var VERSAO = 'v85';   // igual ao <meta name="versao-pagina"> do index.html e ao CACHE do sw.js
   var DIAS = ['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom'];
   var SEMANAL_PADRAO = '2026-12-16';
   var S = {
@@ -1362,6 +1362,7 @@
           Array.prototype.forEach.call(document.querySelectorAll('.lote-card[open]'), function (o) { if (o !== card) o.open = false; });
         } else delete S.lotesAbertos[u.id];
       });
+      var temAuto = false;
       avs.forEach(function (av) {
         var todos = CL.lotesDa(S.boot.lotes, av.id), ls = todos.slice(-2);
         var bloco = h('div', { class: 'av-lotes', 'data-av': av.id }, h('div', { class: 'av-tit' }, h('b', null, av.nome || 'Aviário')));
@@ -1371,8 +1372,10 @@
           campos.forEach(function (c) {
             var auto = c[0] === 'fimForno' && !l.fimForno && l.aloj ? CL.fimForno(l) : c[0] === 'fimVazio' && !l.fimVazio ? fimVazioDe(todos, k) : null;
             if (c[0] === 'prep' && l.prepAuto) auto = l.prep;
-            var val = c[0] === 'prep' && l.prepAuto ? '' : l[c[0]], mostra = val ? CL.br(val) : auto ? 'auto ' + CL.br(auto).slice(0, 5) : '—';
-            grade.appendChild(h('label', { class: 'dt-campo' + (val ? ' cheio' : '') }, h('span', null, c[1]), h('b', { class: 'val' }, mostra),
+            var val = c[0] === 'prep' && l.prepAuto ? '' : l[c[0]], mostra = val ? CL.br(val) : auto ? CL.br(auto) : '—';
+            if (!val && auto) temAuto = true;
+            grade.appendChild(h('label', { class: 'dt-campo' + (val || auto ? ' cheio' : '') + (!val && auto ? ' auto' : '') }, h('span', null, c[1]),
+              h('b', { class: 'val' }, mostra, !val && auto ? h('i', { class: 'pt' }, ' •') : null),
               h('input', { type: 'date', value: val || '', 'data-campo': c[0], 'aria-label': c[1],
                 onclick: function (e) { try { if (e.target.showPicker && !/Android|iPhone|iPad/i.test(navigator.userAgent)) e.target.showPicker(); } catch (_) {} },
                 onchange: async function (e) {
@@ -1394,6 +1397,7 @@
         } }, ic('mais', 'p'), 'Cadastrar próximo lote'));
         card.appendChild(bloco);
       });
+      if (temAuto) card.appendChild(h('p', { class: 'legenda-auto' }, h('i', { class: 'pt' }, '•'), ' data calculada pelo app; toque nela para trocar.'));
       box.appendChild(card);
     });
     return box;
