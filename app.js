@@ -1,7 +1,7 @@
 /* Checklist dos Aviários — app do celular (Material Design 3) */
 (function () {
   'use strict';
-  var VERSAO = 'v89';   // igual ao <meta name="versao-pagina"> do index.html e ao CACHE do sw.js
+  var VERSAO = 'v90';   // igual ao <meta name="versao-pagina"> do index.html e ao CACHE do sw.js
   var DIAS = ['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom'];
   var SEMANAL_PADRAO = '2026-12-16';
   var S = {
@@ -28,6 +28,7 @@
     fogo: 'M19.48 12.35c-1.57-4.08-7.16-4.3-5.81-10.23.1-.44-.37-.78-.75-.55C9.29 3.71 6.68 8 8.87 13.62c.18.46-.36.89-.75.59-1.81-1.37-2-3.34-1.84-4.75.06-.52-.62-.77-.91-.34C4.69 10.16 4 11.84 4 14.37c.38 5.6 5.11 7.32 6.81 7.54 2.43.31 5.06-.14 6.95-1.87 2.08-1.93 2.84-5.01 1.72-7.69zm-9.28 5.03c1.44-.35 2.18-1.39 2.38-2.31.33-1.43-.96-2.83-.09-5.09.33 1.87 3.27 3.04 3.27 5.08.08 2.53-2.66 4.7-5.56 2.32z',
     lupa: 'M15.5 14h-.79l-.28-.27A6.471 6.471 0 0 0 16 9.5 6.5 6.5 0 1 0 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z',
     caixas: 'M7.66,17.88 22.4,15.1 22.4,16.12 7.66,18.9ZM7.45,17.86 1.6,15.24 1.6,16.26 7.45,18.87ZM7.77,22.19 22.4,19.43 22.4,16.57 7.77,19.33ZM9.1,21.37 10.43,21.12 10.43,19.4 9.1,19.65ZM11.76,20.86 13.09,20.61 13.09,18.9 11.76,19.15ZM14.42,20.36 15.75,20.11 15.75,18.39 14.42,18.64ZM17.08,19.86 18.41,19.61 18.41,17.89 17.08,18.14ZM19.74,19.36 21.07,19.11 21.07,17.39 19.74,17.64ZM7.34,22.14 1.6,19.57 1.6,16.71 7.34,19.28ZM6.19,21.05 5.04,20.54 5.04,18.82 6.19,19.33ZM3.89,20.03 2.75,19.51 2.75,17.8 3.89,18.31ZM7.66,12.48 22.4,9.7 22.4,10.72 7.66,13.5ZM7.45,12.46 1.6,9.84 1.6,10.86 7.45,13.47ZM7.77,16.79 22.4,14.03 22.4,11.17 7.77,13.93ZM9.1,15.97 10.43,15.72 10.43,14 9.1,14.25ZM11.76,15.46 13.09,15.21 13.09,13.5 11.76,13.75ZM14.42,14.96 15.75,14.71 15.75,12.99 14.42,13.24ZM17.08,14.46 18.41,14.21 18.41,12.49 17.08,12.74ZM19.74,13.96 21.07,13.71 21.07,11.99 19.74,12.24ZM7.34,16.74 1.6,14.17 1.6,11.31 7.34,13.88ZM6.19,15.65 5.04,15.14 5.04,13.42 6.19,13.93ZM3.89,14.63 2.75,14.11 2.75,12.4 3.89,12.91ZM7.55,6.83 22.4,4.03 16.45,1.37 1.6,4.17ZM8.32,5.85 10.7,5.41 9.51,4.87 7.13,5.32ZM6.06,4.84 8.43,4.39 7.24,3.86 4.87,4.31ZM12.48,5.07 14.85,4.62 13.66,4.09 11.29,4.54ZM10.22,4.06 12.59,3.61 11.4,3.08 9.03,3.53ZM16.64,4.28 19.01,3.83 17.82,3.3 15.45,3.75ZM14.38,3.27 16.75,2.82 15.56,2.29 13.18,2.74ZM7.66,7.08 22.4,4.3 22.4,5.32 7.66,8.1ZM7.45,7.06 1.6,4.44 1.6,5.46 7.45,8.07ZM7.77,11.39 22.4,8.63 22.4,5.77 7.77,8.53ZM9.1,10.57 10.43,10.32 10.43,8.6 9.1,8.85ZM11.76,10.06 13.09,9.81 13.09,8.1 11.76,8.35ZM14.42,9.56 15.75,9.31 15.75,7.59 14.42,7.84ZM17.08,9.06 18.41,8.81 18.41,7.09 17.08,7.34ZM19.74,8.56 21.07,8.31 21.07,6.59 19.74,6.84ZM7.34,11.34 1.6,8.77 1.6,5.91 7.34,8.48ZM6.19,10.25 5.04,9.74 5.04,8.02 6.19,8.53ZM3.89,9.23 2.75,8.71 2.75,7 3.89,7.51Z',   // três caixas de frango empilhadas (desenho próprio, preenchimento evenodd)
+    lacrado: 'M7.45,21.71 22.75,18.82 22.75,14.22 7.45,17.12ZM8.26,19.63 21.94,17.05 21.94,15.67 8.26,18.25ZM6.58,21.61 0.88,19.06 0.88,14.46 3.94,13.08 6.58,16.86ZM5.04,20.92 2.84,19.94 2.84,16.35 5.04,17.34ZM7.25,17.17 23.62,14.08 20.14,9.57 4.16,12.59ZM17.6,3.6 22,3.6 22,7.03 17.6,7.03ZM18.13,3.6 18.13,2.5 18.18,2.07 18.35,1.66 18.62,1.32 18.96,1.05 19.37,0.88 19.8,0.83 20.23,0.88 20.64,1.05 20.98,1.32 21.25,1.66 21.42,2.07 21.47,2.5 21.47,3.6 20.77,3.6 20.77,2.5 20.74,2.25 20.64,2.02 20.48,1.82 20.28,1.66 20.05,1.56 19.8,1.53 19.55,1.56 19.32,1.66 19.12,1.82 18.96,2.02 18.86,2.25 18.83,2.5 18.83,3.6ZM19.45,4.63 20.15,4.63 20.15,6.07 19.45,6.07Z',   // aviário com cadeado (vazio sanitário; desenho próprio, evenodd)
     ovo: 'M19.5,14.5A7.5,7.5 0 0,1 12,22A7.5,7.5 0 0,1 4.5,14.5C4.5,10.36 7.86,2 12,2C16.14,2 19.5,10.36 19.5,14.5Z',
     ferramenta: 'M22.7 19l-9.1-9.1c.9-2.3.4-5-1.5-6.9-2-2-5-2.4-7.4-1.3L9 6 6 9 1.6 4.7C.4 7.1.9 10.1 2.9 12.1c1.9 1.9 4.6 2.4 6.9 1.5l9.1 9.1c.4.4 1 .4 1.4 0l2.3-2.3c.5-.4.5-1.1.1-1.4z',
     caminhao: 'M20 8h-3V4H3c-1.1 0-2 .9-2 2v11h2c0 1.66 1.34 3 3 3s3-1.34 3-3h6c0 1.66 1.34 3 3 3s3-1.34 3-3h2v-5l-3-4zM6 18.5c-.83 0-1.5-.67-1.5-1.5s.67-1.5 1.5-1.5 1.5.67 1.5 1.5-.67 1.5-1.5 1.5zm13.5-9 1.96 2.5H17V9.5h2.5zm-1.5 9c-.83 0-1.5-.67-1.5-1.5s.67-1.5 1.5-1.5 1.5.67 1.5 1.5-.67 1.5-1.5 1.5z',
@@ -52,7 +53,7 @@
   /* Campos com lista de escolha (tipos de ração da Seara) */
   var OPCOES = { 'racao|rac02': ['Pré Inicial (RAPI)', 'Inicial (RAI)', 'Crescimento 1 (RAC 1)', 'Crescimento 2 (RAC 2)', 'Final 5 Dias (RAF)'] };
   var OBRIGATORIOS_RACAO = ['racAV', 'rac02', 'rac03', 'rac04'];   // aviário, tipo de ração, NF e lacre
-  var ICONE_FICHA = { diaria: 'dia', semanal: 'semana', alojamento: 'galinha', forno_inicio: 'fogo', forno: 'fogo', forno_fim: 'fogo', preparacao: 'ovo', apanha: 'caixas', vazio: 'agua', racao: 'caminhao', visitas: 'pessoas' };
+  var ICONE_FICHA = { diaria: 'dia', semanal: 'semana', alojamento: 'galinha', forno_inicio: 'fogo', forno: 'fogo', forno_fim: 'fogo', preparacao: 'ovo', apanha: 'caixas', vazio: 'lacrado', racao: 'caminhao', visitas: 'pessoas' };
   /* tarefa da ficha diária ligada ao registro de visitas */
   var ITEM_VISITAS = 'dia10';
 
@@ -89,7 +90,7 @@
     var ns = 'http://www.w3.org/2000/svg', s = document.createElementNS(ns, 'svg'), p = document.createElementNS(ns, 'path');
     s.setAttribute('viewBox', '0 0 24 24'); s.setAttribute('class', 'ic' + (cls ? ' ' + cls : '')); s.setAttribute('aria-hidden', 'true');
     if (nome === 'galinha') { s.setAttribute('class', s.getAttribute('class') + ' cor'); s.innerHTML = GALINHA; return s; }
-    p.setAttribute('d', ICON[nome] || ICON.check); if (nome === 'caixas') p.setAttribute('fill-rule', 'evenodd'); s.appendChild(p); return s;
+    p.setAttribute('d', ICON[nome] || ICON.check); if (nome === 'caixas' || nome === 'lacrado') p.setAttribute('fill-rule', 'evenodd'); s.appendChild(p); return s;
   }
   function uuid() { return (crypto.randomUUID ? crypto.randomUUID() : 'x' + Date.now().toString(36) + Math.random().toString(36).slice(2)); }
   /* hora certa: a do celular corrigida pela diferença para o servidor, se o relógio do celular estiver errado (mais de 5 min) */
