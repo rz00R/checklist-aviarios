@@ -1,7 +1,7 @@
 /* Checklist dos Aviários — app do celular (Material Design 3) */
 (function () {
   'use strict';
-  var VERSAO = 'v86';   // igual ao <meta name="versao-pagina"> do index.html e ao CACHE do sw.js
+  var VERSAO = 'v87';   // igual ao <meta name="versao-pagina"> do index.html e ao CACHE do sw.js
   var DIAS = ['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom'];
   var SEMANAL_PADRAO = '2026-12-16';
   var S = {
@@ -483,21 +483,30 @@
     if (D === qua) add(cartaoFicha(u, 'semanal', seg, 'Teste de motores', sem + 'hoje é quarta-feira'));
     else if (D > qua && ps.f < ps.t && (gestor() ? D <= CL.addDays(qua, 1) : editavel(u.id, 'semanal', seg)))   // atrasado só até acabar o prazo (quinta); depois, só escolhendo a quarta
       add(cartaoFicha(u, 'semanal', seg, 'Teste de motores · atrasado', sem + 'era para quarta ' + CL.br(qua).slice(0, 5)));
-    var loteRacao = null;
+    var loteRacao = null, grupos = { preparacao: [], apanha: [], vazio: [] };
     avs.forEach(function (av) {
-      var fs = CL.fases(S.boot.lotes, av.id, D), p = av.nome ? av.nome + ' · ' : '';
+      var fs = CL.fases(S.boot.lotes, av.id, D);
       if (!loteRacao) loteRacao = (fs.alojado || fs.preparacao || {}).lote;
-      if (fs.preparacao) add(cartaoFicha(av, 'preparacao', fs.preparacao.lote, p + 'Preparação para o alojamento', 'Lote ' + fs.preparacao.lote + ' · uma vez'));
-      /* véspera da apanha (fechar silo, erguer linhas): a ficha de apanha já aparece, junto com a diária, sem contar para concluir o dia */
+      if (fs.preparacao) grupos.preparacao.push({ av: av, id: av.id, nome: av.nome, ref: fs.preparacao.lote });
+      /* véspera da apanha (fechar silo, erguer linhas): a ficha de apanha já aparece, junto com a diária */
       var vesp = !fs.apanha && fs.alojado && fs.alojado.apanha === CL.addDays(D, 1) ? fs.alojado : null;
-      if (vesp) {
-        var cv = cartaoFicha(av, 'apanha', vesp.lote, p + 'Apanha / abate', 'Lote ' + vesp.lote + ' · começa amanhã');
-        if (cv) { cv.dataset.naoConta = '1'; add(cv); }
-      }
+      if (vesp) grupos.apanha.push({ av: av, id: av.id, nome: av.nome, ref: vesp.lote, vesp: true });
       if (fs.apanha) {
-        add(cartaoFicha(av, 'apanha', fs.apanha.lote, p + 'Apanha / abate', 'Lote ' + fs.apanha.lote + ' · uma vez'));
-        add(cartaoFicha(av, 'vazio', fs.apanha.lote, p + 'Vazio sanitário', 'Lote ' + fs.apanha.lote + ' · uma vez'));
+        grupos.apanha.push({ av: av, id: av.id, nome: av.nome, ref: fs.apanha.lote });
+        grupos.vazio.push({ av: av, id: av.id, nome: av.nome, ref: fs.apanha.lote });
       }
+    });
+    /* fichas de uma vez por lote: um cartão só, com os aviários dentro de cada tarefa (igual à diária) */
+    [['preparacao', 'Preparação para o alojamento'], ['apanha', 'Apanha / abate'], ['vazio', 'Vazio sanitário']].forEach(function (g) {
+      var al = grupos[g[0]]; if (!al.length) return;
+      var lotes = al.map(function (a) { return a.ref; }).filter(function (r, i, l) { return l.indexOf(r) === i; });
+      var sub = lotes.length === 1 ? 'Lote ' + lotes[0] : al.map(function (a) { return a.nome + ' lote ' + a.ref; }).join(' · ');
+      if (al.length === 1 && avs.length > 1) sub = al[0].nome + ' · ' + sub;
+      var vesps = al.filter(function (a) { return a.vesp; });
+      sub += vesps.length === al.length ? ' · começa amanhã' : vesps.length ? ' · ' + vesps.map(function (a) { return a.nome; }).join(', ') + ' começa amanhã' : ' · uma vez';
+      var c = cartaoLote(u, g[0], al, g[1], sub);
+      if (c && vesps.length === al.length) c.dataset.naoConta = '1';   // só véspera: não conta para concluir o dia
+      add(c);
     });
     if (loteRacao) add(cartaoRacao(u, loteRacao, D));
     if (S.versaoServidor >= 6) add(cartaoVisitas(u, D));   // sempre por último; não conta para concluir o dia
@@ -865,6 +874,26 @@
     return cartao(ficha + '@' + D + '@' + u.id, titulo, sub, progressoDuplo(u, ficha, D), pode, corpo, u, ficha, D);
   }
 
+  /* Ficha "uma vez por lote" dos aviários de um núcleo juntos: alvos [{av, id, nome, ref = lote}] */
+  function cartaoLote(u, ficha, alvos, titulo, sub) {
+    var itens = itensDa(ficha);
+    if (!itens.length || !alvos.length) return null;
+    var pode = alvos.some(function (a) { return editavel(a.id, ficha, a.ref); }), corpo = [], secao = null;
+    var secoes = itens.reduce(function (a, x) { if (a.indexOf(x.secao) < 0) a.push(x.secao); return a; }, []);
+    itens.forEach(function (x) {
+      if (secoes.length > 1 && x.secao !== secao) { secao = x.secao; corpo.push(h('div', { class: 'secao' }, secao)); }
+      if (x.tipo === 'check') { var al = alvosDo(alvos, x); if (al.length) corpo.push(itemDuplo(al, ficha, x)); return; }
+      if (x.tipo === 'aviso') { corpo.push(campoItem(alvos[0].av, ficha, alvos[0].ref, x, pode)); return; }
+      alvos.forEach(function (a) {   // campo de texto: um por aviário
+        var xx = alvos.length > 1 ? Object.assign({}, x, { texto: a.nome + ' · ' + x.texto }) : x;
+        corpo.push(campoItem(a.av, ficha, a.ref, xx, editavel(a.id, ficha, a.ref)));
+      });
+    });
+    var refs = alvos.map(function (a) { return a.ref; });
+    return cartao(ficha + '@lote@' + u.id, titulo, sub, progressoItens(alvos.map(function (a) { return { id: a.id, ref: a.ref }; }), ficha), pode, corpo, u, ficha, refs[0], null,
+      { conf: alvos.map(function (a) { return { id: a.id, ref: a.ref }; }), refs: refs });
+  }
+
   /* alvos: [{id, nome, ref}] — um por aviário ou por forno */
   function itemDuplo(alvos, ficha, x) {
     var vs = alvos.map(function (a) { return val(a.id, ficha, a.ref, x.id); });
@@ -973,8 +1002,12 @@
     return cartao(ficha + '@' + ref + '@' + u.id, titulo, sub, progresso(u.id, ficha, ref), pode, corpo, u, ficha, ref);
   }
 
-  function cartao(id, titulo, sub, p, pode, corpo, u, ficha, ref, textoNum) {
-    var conf = val(u.id, 'conferido', ficha + '@' + ref, 'ok'), conferido = conf && CL.marcado(conf.v);
+  function cartao(id, titulo, sub, p, pode, corpo, u, ficha, ref, textoNum, opc) {
+    /* "conferido": um registro por aviário nas fichas de lote juntas (opc.conf), senão um só */
+    var confs = (opc && opc.conf) || [{ id: u.id, ref: ref }], conf = null;
+    confs.forEach(function (c) { var v = val(c.id, 'conferido', ficha + '@' + c.ref, 'ok'); if (v && (!conf || v.t > conf.t)) conf = v; });
+    var conferido = conf && CL.marcado(conf.v);
+    function marcarConf(v) { marcarVarios(confs.map(function (c) { return { u: c.id, f: 'conferido', r: ficha + '@' + c.ref, i: 'ok', v: v }; })); }
     var completo = p && p.t && p.f === p.t;
     if (completo && S.completos[id] === false) delete S.abertos[id];   // acabou de completar: recolhe
     S.completos[id] = !!completo;
@@ -989,10 +1022,10 @@
       pode ? null : h('div', { class: 'trava' }, ic('cadeado', 'p'), admin() ? 'Somente leitura — ligue "Corrigir" para alterar.' : gestor() ? 'Somente consulta.' : 'Prazo de ' + CL.PRAZO_H + ' h encerrado — não é possível editar.'),
       corpo,
       gestor() && (admin() || conferido) ? h('div', { class: 'conf' }, conferido
-        ? [ic('feitoTudo'), 'Conferido por ' + primeiroNome(conf.por) + ' em ' + dataHora(conf.t), admin() ? h('button', { class: 'btn texto', onclick: function () { marcar(u.id, 'conferido', ficha + '@' + ref, 'ok', 0); } }, 'Desfazer') : null]
-        : h('button', { class: 'btn texto', onclick: function () { marcar(u.id, 'conferido', ficha + '@' + ref, 'ok', 1); } }, ic('feitoTudo'), 'Marcar como conferido')) : null);
+        ? [ic('feitoTudo'), 'Conferido por ' + primeiroNome(conf.por) + ' em ' + dataHora(conf.t), admin() ? h('button', { class: 'btn texto', onclick: function () { marcarConf(0); } }, 'Desfazer') : null]
+        : h('button', { class: 'btn texto', onclick: function () { marcarConf(1); } }, ic('feitoTudo'), 'Marcar como conferido')) : null);
     if (comAnel) { det.dataset.f = p.f; det.dataset.t = p.t; det.dataset.ok = p.ok; det.dataset.na = p.na; det.dataset.nf = p.nf; det.dataset.sm = p.sm; }
-    det.dataset.id = id; det._m = { titulo: titulo, sub: sub, p: p, ficha: ficha, textoNum: textoNum, uid: u.id, refs: [ref], pode: pode };
+    det.dataset.id = id; det._m = { titulo: titulo, sub: sub, p: p, ficha: ficha, textoNum: textoNum, uid: u.id, refs: (opc && opc.refs) || [ref], pode: pode };
     if (completo && S.voltarAo === id) { S.voltarAo = null; if (S.ficha === id) setTimeout(function () { if (S.ficha === id) navegar({ ficha: null }); }, 900); }
     if (!completo && S.ficha === id) S.voltarAo = id;
     det.addEventListener('toggle', function () { if (det.open) S.abertos[id] = true; else delete S.abertos[id]; });
