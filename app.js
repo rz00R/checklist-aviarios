@@ -1,7 +1,7 @@
 /* Checklist dos Aviários — app do celular (Material Design 3) */
 (function () {
   'use strict';
-  var VERSAO = 'v87';   // igual ao <meta name="versao-pagina"> do index.html e ao CACHE do sw.js
+  var VERSAO = 'v88';   // igual ao <meta name="versao-pagina"> do index.html e ao CACHE do sw.js
   var DIAS = ['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom'];
   var SEMANAL_PADRAO = '2026-12-16';
   var S = {
@@ -497,7 +497,8 @@
       }
     });
     /* fichas de uma vez por lote: um cartão só, com os aviários dentro de cada tarefa (igual à diária) */
-    [['preparacao', 'Preparação para o alojamento'], ['apanha', 'Apanha / abate'], ['vazio', 'Vazio sanitário']].forEach(function (g) {
+    /* ordem de execução: apanha → vazio sanitário → preparação para o alojamento */
+    [['apanha', 'Apanha / abate'], ['vazio', 'Vazio sanitário'], ['preparacao', 'Preparação para o alojamento']].forEach(function (g) {
       var al = grupos[g[0]]; if (!al.length) return;
       var lotes = al.map(function (a) { return a.ref; }).filter(function (r, i, l) { return l.indexOf(r) === i; });
       var sub = lotes.length === 1 ? 'Lote ' + lotes[0] : al.map(function (a) { return a.nome + ' lote ' + a.ref; }).join(' · ');
@@ -547,7 +548,7 @@
     var hr = new Date().getHours(), ola = hr < 12 ? 'Bom dia' : hr < 18 ? 'Boa tarde' : 'Boa noite';
     var idades = avs.map(function (av) {
       var fs = CL.fases(S.boot.lotes, av.id, D), num = String(av.nome || '').replace(/\D/g, ''), n = num ? 'Aviário ' + ('0' + num).slice(-2) : (av.nome || 'Aviário');
-      return h('span', null, n + ' - ' + (fs.alojado ? idadeLote(D, fs.alojado.aloj) : fs.apanha ? 'apanha/vazio' : 'sem lote'));
+      return h('span', null, n + ' - ' + (fs.alojado ? idadeLote(D, fs.alojado.aloj) : fs.apanha ? (D === fs.apanha.apanha ? 'apanha' : 'vazio sanitário') : fs.preparacao ? 'preparação' : 'sem lote'));
     });
     wrap.appendChild(h('section', { class: 'heroi-bloco' },
       h('div', { class: 'avatar' }, ic('galinha')),
@@ -1375,7 +1376,7 @@
     var fs = CL.fases(S.boot.lotes, av.id, D), rs = CL.lotesDa(S.boot.lotes, av.id), i = -1;
     rs.forEach(function (r, k) { if (r.lote === l.lote) i = k; });
     if (fs.alojado && fs.alojado.lote === l.lote) return { t: idadeLote(D, l.aloj), c: 'ativo' };
-    if (fs.apanha && fs.apanha.lote === l.lote) return { t: 'apanha / vazio', c: 'ativo' };
+    if (fs.apanha && fs.apanha.lote === l.lote) return { t: D === l.apanha ? 'apanha' : 'vazio sanitário', c: 'ativo' };
     if (fs.preparacao && fs.preparacao.lote === l.lote) return { t: 'preparação', c: 'ativo' };
     if (!l.prep && !l.aloj && !l.apanha) return { t: 'sem datas', c: '' };
     var fv = i >= 0 ? fimVazioDe(rs, i) : null;
@@ -1391,7 +1392,7 @@
       var avs = aviariosDe(u);
       var resumo = avs.map(function (av) {
         var ls = CL.lotesDa(S.boot.lotes, av.id), at = null;
-        ls.forEach(function (l) { if (situacaoLote(av, l, D).c) at = l; });
+        ls.forEach(function (l) { if (!at && situacaoLote(av, l, D).c) at = l; });   // o lote mais antigo em andamento (apanha/vazio antes da preparação do próximo)
         return (av.nome || 'Aviário') + ' ' + (at ? situacaoLote(av, at, D).t : 'sem lote');
       }).join(' · ');
       var card = h('details', { class: 'painel-card lote-card', 'data-u': u.id, open: !!S.lotesAbertos[u.id] },
