@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" id="cor-tema" content="#F3F5F9">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self' https://script.google.com https://*.googleusercontent.com http://localhost:8787; manifest-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
-<meta name="versao-pagina" content="v90"><!-- tem que ser igual à VERSAO do app.js e ao CACHE do sw.js -->
+<meta name="versao-pagina" content="v91"><!-- tem que ser igual à VERSAO do app.js e ao CACHE do sw.js -->
 <script src="tema.js"></script>
 <title>Checklist Aviários</title>
 <link rel="manifest" href="manifest.webmanifest">
@@ -497,6 +497,9 @@ td.paviso { background: #fff; padding: 3px 6px; }
 .aviso-visita { display: flex; gap: 10px; align-items: flex-start; margin: 4px 16px 12px; padding: 12px 14px; border-radius: 10px; background: rgba(239, 79, 95, .10); color: #A3202E; font-size: 14px; line-height: 1.4; }
 .aviso-visita .ic { color: #EF4F5F; flex: none; margin-top: 1px; }
 :root[data-tema="escuro"] .aviso-visita { color: #FF9BA5; }
+.item .falta-visita { margin: 8px 0 2px; padding: 8px 10px; font-size: 13px; flex-wrap: wrap; align-items: center; }
+.item .falta-visita > span { flex: 1 1 160px; }
+.item .falta-visita .btn { margin-left: auto; padding: 6px 8px; font-size: 13px; }
 .visita { display: flex; align-items: center; gap: 12px; padding: 10px 16px; border-top: 1px solid var(--outline-v, rgba(0,0,0,.08)); }
 .visita:first-child { border-top: 0; }
 .visita .circ-v { width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; flex: none; background: var(--sec-cont, rgba(20,136,255,.12)); color: var(--primary); }

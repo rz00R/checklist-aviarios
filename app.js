@@ -1,14 +1,14 @@
 /* Checklist dos Aviários — app do celular (Material Design 3) */
 (function () {
   'use strict';
-  var VERSAO = 'v90';   // igual ao <meta name="versao-pagina"> do index.html e ao CACHE do sw.js
+  var VERSAO = 'v91';   // igual ao <meta name="versao-pagina"> do index.html e ao CACHE do sw.js
   var DIAS = ['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom'];
   var SEMANAL_PADRAO = '2026-12-16';
   var S = {
     cfg: null, boot: null, estado: {}, fila: {}, filaN: 0, recusados: [], ultimoContato: 0,
     dia: null, diaAuto: true, progDia: {}, busca: '', buscaAberta: false, diasServ: {}, hist: {}, histPedido: {}, lotesAbertos: {}, navAlvo: null, dlgAberto: false, ignorarPop: false, unidade: null, aba: 'painel', corrigir: false,
     sincronizando: false, erro: '', fechados: {}, abertos: {}, completos: {}, imp: { u: null, av: null, tipo: 'semana', data: null, lote: '', dados: null, carregando: false },
-    instalar: null, renderPendente: false, resumos: {}, resumoVisto: {}, visitaForm: null, visitaPend: null
+    instalar: null, renderPendente: false, resumos: {}, resumoVisto: {}, visitaForm: null
   };
 
   /* ---------- ícones (Material Symbols, desenhados em SVG para funcionar sem internet) ---------- */
@@ -133,10 +133,21 @@
   function motivoDe(alvo, ficha, x) { var m = val(alvo.id, ficha, alvo.ref, x.id + '#m'); return m ? String(m.v || '') : ''; }
   /* Situação de um item somando os aviários/fornos: ok = feito, na = não se aplica, nf = não feito, '' = em aberto.
      Não feito sem motivo escrito ainda conta como em aberto (semMotivo). */
+  /* "Pessoas visitaram o aviário hoje?": marcada como feita, só vale com a visita registrada naquele aviário
+     no mesmo dia (não feita vale com o motivo). Devolve os aviários marcados como feitos que ainda não têm visita. */
+  function faltaVisita(alvos, ficha, x) {
+    if (ficha !== 'diaria' || x.id !== ITEM_VISITAS) return [];
+    return alvos.filter(function (a) {
+      var v = val(a.id, ficha, a.ref, x.id); if (!v || String(v.v) !== '1') return false;
+      var p = String(a.id).split(':'), nome = p[1] || '';
+      return !visitasDo(p[0], a.ref).some(function (vi) { return !nome || vi.a.indexOf(nome) >= 0; });
+    });
+  }
   function situacao(alvos, ficha, x) {
     var vs = alvos.map(function (a) { var v = val(a.id, ficha, a.ref, x.id); return v ? String(v.v) : ''; });
     var toque = vs.some(function (v) { return v !== '' && v !== '0'; });
     if (!vs.every(function (v) { return CL.respondido(v); })) return { s: '', toque: toque };
+    if (faltaVisita(alvos, ficha, x).length) return { s: '', toque: true, semVisita: true };
     if (vs.some(function (v) { return CL.naoFeito(v); })) return { s: 'nf', toque: true, semMotivo: !motivoDe(alvos[0], ficha, x).trim() };
     return { s: vs.every(function (v) { return CL.naoSeAplica(v); }) ? 'na' : 'ok', toque: true };
   }
@@ -319,7 +330,6 @@
     var t = Date.now(), ops = lista.map(function (o) { return { id: uuid(), u: o.u, f: o.f, r: o.r, i: o.i, v: String(o.v), t: t }; });
     ops.forEach(function (op) { S.fila[CL.chave(op.u, op.f, op.r, op.i)] = op; S.filaN++; });
     S.marcouEm = Date.now();
-    pedirVisita(ops);
     pintar();
     for (var k = 0; k < ops.length; k++) await Core.enfileirar(ops[k]);
     agendarEnvio();
@@ -330,7 +340,6 @@
     var op = { id: uuid(), u: u, f: f, r: r, i: i, v: String(v), t: Date.now() };
     S.fila[CL.chave(u, f, r, i)] = op; S.filaN++; S.marcouEm = Date.now();   // já vale na tela antes de gravar no celular
     var gravado = Core.enfileirar(op);
-    pedirVisita([op]);
     /* vindo de um campo de texto (ao sair dele), espera o toque que causou a saída terminar antes de redesenhar a tela */
     if (adiar) setTimeout(pintar, 350); else pintar();
     await gravado;
@@ -536,7 +545,7 @@
       var assin = [soma.ok, soma.na, soma.nf, tt].join('/');
       if (S.resumoVisto[chDia] !== assin) { S.resumoVisto[chDia] = assin; S.resumos[chDia] = { u: u.id, d: D, f: soma.ok, n: soma.na, x: soma.nf, t: tt }; Core.put('resumos', S.resumos); }
     }
-    if (tt && agora === 1 && antes !== undefined && antes < 1 && Date.now() - (S.marcouEm || 0) < 5000 && !(asn && CL.marcado(asn.v)) && podeConcluir(u, D) && !S.visitaPend)
+    if (tt && agora === 1 && antes !== undefined && antes < 1 && Date.now() - (S.marcouEm || 0) < 5000 && !(asn && CL.marcado(asn.v)) && podeConcluir(u, D))
       setTimeout(function () { marcar(u.id, 'assinatura', D, 'ok', 1); }, 0);
 
     /* uma ficha aberta em tela própria */
@@ -637,7 +646,7 @@
   function nivel(st) { var n = 0; if (gestor() && st.aba !== 'painel') n++; if (st.ficha && (!gestor() || st.aba === 'dia')) n++; return n; }
   /* lista com todas as fichas abertas: saiu da tela; fica só para os testes automáticos */
   window.__verLista = function () { navegar({ ficha: '*' }); };
-  function aplicarNav(st) { var f = document.activeElement; if (f && f.blur && document.getElementById('principal').contains(f)) f.blur(); S.aba = st.aba; S.ficha = st.ficha || null; saiuDaVisita(); pintar(); window.scrollTo(0, 0); }
+  function aplicarNav(st) { var f = document.activeElement; if (f && f.blur && document.getElementById('principal').contains(f)) f.blur(); S.aba = st.aba; S.ficha = st.ficha || null; pintar(); window.scrollTo(0, 0); }
   function navegar(novo) {
     if (travadoPorMotivo()) return;
     novo = { nav: 1, aba: novo.aba || S.aba, ficha: novo.ficha === undefined ? S.ficha : novo.ficha };
@@ -944,7 +953,21 @@
             onclick: function () { tocaAviario(i); } }, nf[i] ? ic('fechar') : ok[i] ? ic(na[i] ? 'proibido' : 'check') : null, a.nome || 'Feito');
         })) : null,
         ultimo ? meta(ultimo) : null,
+        avisoVisita(alvos, ficha, x),
         algumNf ? campoMotivo(alvos[0], ficha, x, pode) : null));
+  }
+  function avisoVisita(alvos, ficha, x) {
+    var falta = faltaVisita(alvos, ficha, x); if (!falta.length) return null;
+    var base = String(falta[0].id).split(':')[0], D = falta[0].ref;
+    var u = (S.boot.unidades || []).filter(function (n) { return n.id === base; })[0]; if (!u) return null;
+    var nomes = falta.map(function (a) { return String(a.id).split(':')[1]; }).filter(Boolean);
+    return h('div', { class: 'aviso-visita falta-visita' }, ic('alerta', 'p'),
+      h('span', null, 'Falta registrar a visita' + (nomes.length && alvos.length > 1 ? ' do ' + nomes.join(' e do ') : '') + '. Sem o registro a tarefa não conta como feita.'),
+      editavel(u.id, 'visitas', D) ? h('button', { class: 'btn texto', type: 'button', onclick: function (e) {
+        e.stopPropagation();
+        S.visitaForm = novaVisita(u, D, { a: nomes });
+        navegar({ ficha: 'visitas@' + D + '@' + u.id });
+      } }, ic('mais', 'p'), 'Registrar visita') : null);
   }
 
   /* Motivo obrigatório quando a tarefa foi marcada como não feita */
@@ -1140,30 +1163,6 @@
       return x ? { i: i, n: String(x.n || ''), e: String(x.e || ''), s: String(x.s || ''), a: [].concat(x.a || []), t: v.t, pend: v.pend, por: v.por } : null;
     }).filter(Boolean).sort(function (a, b) { return a.e < b.e ? -1 : a.e > b.e ? 1 : a.t - b.t; });
   }
-  /* marcou "feito" na tarefa das visitas e ainda não há visita registrada no dia: vai direto para o registro */
-  function pedirVisita(ops) {
-    if (S.versaoServidor < 6) return;
-    var op = ops.filter(function (o) { return o.f === 'diaria' && o.i === ITEM_VISITAS && o.v === '1'; })[0];
-    if (!op) return;
-    var u = unidadeAtual(); if (!u) return;
-    var D = op.r, id = 'visitas@' + D + '@' + u.id;
-    if (visitasDo(u.id, D).length) return;
-    S.visitaPend = { id: id, uid: u.id, D: D, alvos: aviariosDe(u).map(function (av) { return av.id; }) };
-    S.visitaForm = novaVisita(u, D);
-    setTimeout(function () { navegar({ ficha: id }); }, 250);
-  }
-  /* saiu da tela de visitas sem registrar nenhuma: a tarefa volta para em aberto */
-  function saiuDaVisita() {
-    var p = S.visitaPend; if (!p || S.ficha === p.id) return;
-    S.visitaPend = null; S.visitaForm = null;
-    if (visitasDo(p.uid, p.D).length) return;
-    var voltar = p.alvos.filter(function (a) { var v = val(a, 'diaria', p.D, ITEM_VISITAS); return v && String(v.v) === '1'; })
-      .map(function (a) { return { u: a, f: 'diaria', r: p.D, i: ITEM_VISITAS, v: 0 }; });
-    if (!voltar.length) return;
-    marcarVarios(voltar);
-    var x = itensMapa()['diaria|' + ITEM_VISITAS];
-    setTimeout(function () { dialogo('Visita não registrada', 'A tarefa "' + (x ? x.texto : 'visitas registradas') + '" voltou para em aberto. Para marcar como feita, registre a visita.'); }, 300);
-  }
   function novaVisita(u, D, base) {
     base = base || {};
     return { u: u.id, i: base.i || null, d: D, n: base.n || '', e: base.e || '', s: base.s || '', a: (base.a || []).slice() };
@@ -1184,7 +1183,6 @@
     var valor = JSON.stringify({ n: F.n.trim().slice(0, 120), e: F.e, s: F.s, a: F.a });
     if (F.i && F.dOrig && F.dOrig !== F.d) marcar(u.id, 'visitas', F.dOrig, F.i, 0);   // mudou o dia: tira do dia antigo
     S.visitaForm = null;
-    if (S.visitaPend && S.visitaPend.D === F.d) { S.visitaPend = null; S.progDia[u.id + '|' + F.d] = 0; }   // registrou: a tarefa fica feita
     marcar(u.id, 'visitas', F.d, id, valor);
   }
   function horaAgora() { var d = new Date(agoraCerta() - 3 * 3600e3); return d.toISOString().slice(11, 16); }
@@ -1192,9 +1190,7 @@
   function cartaoVisitas(u, D) {
     var lista = visitasDo(u.id, D), pode = editavel(u.id, 'visitas', D), corpo = [], F = S.visitaForm && S.visitaForm.u === u.id ? S.visitaForm : null;
     var avs = aviariosDe(u).map(function (av) { return av.nome; }).filter(Boolean); if (!avs.length) avs = [u.nome];
-    if (S.visitaPend && S.visitaPend.D === D && S.visitaPend.uid === u.id)
-      corpo.push(h('div', { class: 'aviso-visita' }, ic('alerta', 'p'), h('span', null, 'Você marcou que as visitas foram registradas. Registre a visita abaixo — se sair sem registrar, a tarefa volta para em aberto.')));
-    if (!lista.length && !F) corpo.push(h('p', { class: 'dica' }, 'Nenhuma visita registrada neste dia. O registro não é obrigatório para concluir o dia.'));
+    if (!lista.length && !F) corpo.push(h('p', { class: 'dica' }, 'Nenhuma visita registrada neste dia.'));
     lista.forEach(function (x) {
       corpo.push(h('div', { class: 'visita' },
         h('span', { class: 'circ-v' }, ic('pessoas', 'p')),
@@ -1225,7 +1221,7 @@
           h('button', { class: 'btn texto', type: 'button', onclick: function () { S.visitaForm = null; pintar(); } }, 'Cancelar'),
           h('button', { class: 'btn', type: 'button', onclick: function () { salvarVisita(u, F); } }, ic('check'), 'Salvar visita'))));
     } else if (pode) corpo.push(h('div', { class: 'acoes' }, h('button', { class: 'btn tonal', type: 'button', onclick: function () { S.visitaForm = novaVisita(u, D); pintar(); } }, ic('mais'), 'Registrar visita')));
-    var det = cartao('visitas@' + D + '@' + u.id, 'Visitas', 'Não é obrigatório para concluir o dia', null, true, corpo, u, 'visitas', D, '');
+    var det = cartao('visitas@' + D + '@' + u.id, 'Visitas', 'Quem entrou no aviário', null, true, corpo, u, 'visitas', D, '');
     det._m.linha = lista.length ? lista.length + (lista.length > 1 ? ' visitas registradas' : ' visita registrada') : 'Registrar visita';
     return det;
   }
