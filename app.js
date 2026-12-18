@@ -1,7 +1,7 @@
 /* Checklist dos Aviários — app do celular (Material Design 3) */
 (function () {
   'use strict';
-  var VERSAO = 'v85';   // igual ao <meta name="versao-pagina"> do index.html e ao CACHE do sw.js
+  var VERSAO = 'v86';   // igual ao <meta name="versao-pagina"> do index.html e ao CACHE do sw.js
   var DIAS = ['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom'];
   var SEMANAL_PADRAO = '2026-12-16';
   var S = {
@@ -174,9 +174,16 @@
   function barra(p, extra) { return h('div', { class: 'barra' + (p.t && p.f === p.t ? ' ok' : '') + (extra ? ' ' + extra : '') }, h('i', { style: 'width:' + (p.t ? Math.round(100 * p.f / p.t) : 0) + '%' })); }
 
   /* ---------- dados ---------- */
-  /* Preparação do próximo lote em branco: vale o dia seguinte à apanha do lote anterior (marcada como "auto") */
+  /* Dia em que o carregamento termina: início (dia + hora) + 12 h. Sem hora = conta 00:00 */
+  function fimCarregamento(dia, hora) {
+    var m = /^(\d{2}):(\d{2})$/.exec(hora || ''), min = (m ? +m[1] * 60 + +m[2] : 0) + 12 * 60;
+    return CL.addDays(dia, Math.floor(min / 1440));
+  }
+  /* Lotes vindos da planilha: a "apanha" que vale para as fichas é o dia em que o carregamento termina (a planilha guarda o
+     início em apanhaIni + apanhaHora); a preparação do próximo lote em branco vale o dia seguinte (marcada como "auto") */
   function prepAutomatica(boot) {
     if (!boot || !boot.lotes) return;
+    boot.lotes.forEach(function (l) { if (l.apanha && !l.apanhaIni) { l.apanhaIni = l.apanha; l.apanha = fimCarregamento(l.apanha, l.apanhaHora); } });
     var avs = {}; boot.lotes.forEach(function (l) { avs[l.u] = 1; });
     Object.keys(avs).forEach(function (u) {
       var rs = CL.lotesDa(boot.lotes, u);
@@ -1345,7 +1352,7 @@
   function telaLotes() {
     var D = hoje();
     var box = h('div', null, h('h2', { class: 'titulo-l' }, 'Datas dos lotes'),
-      h('p', { class: 'apoio', style: 'margin:0 0 8px' }, 'As fichas de cada aviário seguem estas datas. Apanha = dia em que o carregamento termina (início + 12 h); a preparação do próximo lote começa no dia seguinte e é preenchida sozinha.'));
+      h('p', { class: 'apoio', style: 'margin:0 0 8px' }, 'As fichas de cada aviário seguem estas datas. Na apanha, coloque o dia e a hora em que o carregamento começa: o app soma 12 h, e a preparação do próximo lote começa no dia seguinte ao fim do carregamento.'));
     var campos = [['prep', 'Preparação'], ['aloj', 'Alojamento'], ['fimForno', 'Fim do forno'], ['apanha', 'Apanha'], ['fimVazio', 'Fim do vazio']];
     S.boot.unidades.forEach(function (u) {
       var avs = aviariosDe(u);
@@ -1372,17 +1379,21 @@
           campos.forEach(function (c) {
             var auto = c[0] === 'fimForno' && !l.fimForno && l.aloj ? CL.fimForno(l) : c[0] === 'fimVazio' && !l.fimVazio ? fimVazioDe(todos, k) : null;
             if (c[0] === 'prep' && l.prepAuto) auto = l.prep;
-            var val = c[0] === 'prep' && l.prepAuto ? '' : l[c[0]], mostra = val ? CL.br(val) : auto ? CL.br(auto) : '—';
+            var ap = c[0] === 'apanha';
+            var val = c[0] === 'prep' && l.prepAuto ? '' : ap ? l.apanhaIni : l[c[0]], mostra = val ? CL.br(val) : auto ? CL.br(auto) : '—';
             if (!val && auto) temAuto = true;
-            grade.appendChild(h('label', { class: 'dt-campo' + (val || auto ? ' cheio' : '') + (!val && auto ? ' auto' : '') }, h('span', null, c[1]),
-              h('b', { class: 'val' }, mostra, !val && auto ? h('i', { class: 'pt' }, ' •') : null),
-              h('input', { type: 'date', value: val || '', 'data-campo': c[0], 'aria-label': c[1],
+            var extra = !val && auto ? h('i', { class: 'pt' }, ' •') : null;
+            if (ap && val) extra = l.apanhaHora ? h('span', null, ' · ' + l.apanhaHora) : h('span', { class: 'sem-hora' }, ' · sem hora');
+            grade.appendChild(h('label', { class: 'dt-campo' + (val || auto ? ' cheio' : '') + (!val && auto ? ' auto' : '') + (ap ? ' largo' : '') }, h('span', null, c[1]),
+              h('b', { class: 'val' }, mostra, extra),
+              h('input', { type: ap ? 'datetime-local' : 'date', value: val ? (ap ? val + 'T' + (l.apanhaHora || '00:00') : val) : '', 'data-campo': c[0], 'aria-label': c[1],
                 onclick: function (e) { try { if (e.target.showPicker && !/Android|iPhone|iPad/i.test(navigator.userAgent)) e.target.showPicker(); } catch (_) {} },
                 onchange: async function (e) {
-                var v = e.target.value, o = {}; o[c[0]] = v;
+                var v = e.target.value, o = {}, dia = v.slice(0, 10), hora = ap ? v.slice(11, 16) : '';
+                if (ap) { o.apanha = dia; o.apanhaHora = hora; } else o[c[0]] = v;
                 var foi = await salvarLote(av.id, l.lote, o);
-                /* preparação do próximo lote = dia seguinte à apanha (só se ainda estiver em branco) */
-                if (foi && c[0] === 'apanha' && v && prox && (!prox.prep || prox.prepAuto)) await salvarLote(av.id, prox.lote, { prep: CL.addDays(v, 1) });
+                /* preparação do próximo lote = dia seguinte ao fim do carregamento (só se estiver em branco ou automática) */
+                if (foi && ap && dia && prox && (!prox.prep || prox.prepAuto)) await salvarLote(av.id, prox.lote, { prep: CL.addDays(fimCarregamento(dia, hora), 1) });
               } })));
           });
           bloco.appendChild(h('div', { class: 'lote-mini', 'data-lote': l.lote },
