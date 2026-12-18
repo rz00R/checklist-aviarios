@@ -1,7 +1,7 @@
 /* Checklist dos Aviários — app do celular (Material Design 3) */
 (function () {
   'use strict';
-  var VERSAO = 'v83';   // igual ao <meta name="versao-pagina"> do index.html e ao CACHE do sw.js
+  var VERSAO = 'v84';   // igual ao <meta name="versao-pagina"> do index.html e ao CACHE do sw.js
   var DIAS = ['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom'];
   var SEMANAL_PADRAO = '2026-12-16';
   var S = {
@@ -174,9 +174,22 @@
   function barra(p, extra) { return h('div', { class: 'barra' + (p.t && p.f === p.t ? ' ok' : '') + (extra ? ' ' + extra : '') }, h('i', { style: 'width:' + (p.t ? Math.round(100 * p.f / p.t) : 0) + '%' })); }
 
   /* ---------- dados ---------- */
+  /* Preparação do próximo lote em branco: vale o dia seguinte à apanha do lote anterior (marcada como "auto") */
+  function prepAutomatica(boot) {
+    if (!boot || !boot.lotes) return;
+    var avs = {}; boot.lotes.forEach(function (l) { avs[l.u] = 1; });
+    Object.keys(avs).forEach(function (u) {
+      var rs = CL.lotesDa(boot.lotes, u);
+      rs.forEach(function (r, i) {
+        var n = rs[i + 1];
+        if (r.apanha && n && (!n.prep || n.prepAuto)) { n.prep = CL.addDays(r.apanha, 1); n.prepAuto = true; }
+      });
+    });
+  }
   async function carregar() {
     S.cfg = await Core.get('cfg');
     S.boot = await Core.get('boot');
+    prepAutomatica(S.boot);
     S.estado = (await Core.get('estado')) || {};
     S.recusados = (await Core.get('recusados')) || [];
     S.ultimoContato = (await Core.get('ultimoContato')) || 0;
@@ -1357,7 +1370,8 @@
           var grade = h('div', { class: 'datas' });
           campos.forEach(function (c) {
             var auto = c[0] === 'fimForno' && !l.fimForno && l.aloj ? CL.fimForno(l) : c[0] === 'fimVazio' && !l.fimVazio ? fimVazioDe(todos, k) : null;
-            var val = l[c[0]], mostra = val ? CL.br(val) : auto ? 'auto ' + CL.br(auto).slice(0, 5) : '—';
+            if (c[0] === 'prep' && l.prepAuto) auto = l.prep;
+            var val = c[0] === 'prep' && l.prepAuto ? '' : l[c[0]], mostra = val ? CL.br(val) : auto ? 'auto ' + CL.br(auto).slice(0, 5) : '—';
             grade.appendChild(h('label', { class: 'dt-campo' + (val ? ' cheio' : '') }, h('span', null, c[1]), h('b', { class: 'val' }, mostra),
               h('input', { type: 'date', value: val || '', 'data-campo': c[0], 'aria-label': c[1],
                 onclick: function (e) { try { if (e.target.showPicker && !/Android|iPhone|iPad/i.test(navigator.userAgent)) e.target.showPicker(); } catch (_) {} },
@@ -1365,7 +1379,7 @@
                 var v = e.target.value, o = {}; o[c[0]] = v;
                 var foi = await salvarLote(av.id, l.lote, o);
                 /* preparação do próximo lote = dia seguinte à apanha (só se ainda estiver em branco) */
-                if (foi && c[0] === 'apanha' && v && prox && !prox.prep) await salvarLote(av.id, prox.lote, { prep: CL.addDays(v, 1) });
+                if (foi && c[0] === 'apanha' && v && prox && (!prox.prep || prox.prepAuto)) await salvarLote(av.id, prox.lote, { prep: CL.addDays(v, 1) });
               } })));
           });
           bloco.appendChild(h('div', { class: 'lote-mini', 'data-lote': l.lote },
