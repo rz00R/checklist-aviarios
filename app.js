@@ -1,7 +1,7 @@
 /* Checklist dos Aviários — app do celular (Material Design 3) */
 (function () {
   'use strict';
-  var VERSAO = 'v81';   // igual ao <meta name="versao-pagina"> do index.html e ao CACHE do sw.js
+  var VERSAO = 'v82';   // igual ao <meta name="versao-pagina"> do index.html e ao CACHE do sw.js
   var DIAS = ['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom'];
   var SEMANAL_PADRAO = '2026-12-16';
   var S = {
@@ -468,6 +468,12 @@
       var fs = CL.fases(S.boot.lotes, av.id, D), p = av.nome ? av.nome + ' · ' : '';
       if (!loteRacao) loteRacao = (fs.alojado || fs.preparacao || {}).lote;
       if (fs.preparacao) add(cartaoFicha(av, 'preparacao', fs.preparacao.lote, p + 'Preparação para o alojamento', 'Lote ' + fs.preparacao.lote + ' · uma vez'));
+      /* véspera da apanha (fechar silo, erguer linhas): a ficha de apanha já aparece, junto com a diária, sem contar para concluir o dia */
+      var vesp = !fs.apanha && fs.alojado && fs.alojado.apanha === CL.addDays(D, 1) ? fs.alojado : null;
+      if (vesp) {
+        var cv = cartaoFicha(av, 'apanha', vesp.lote, p + 'Apanha / abate', 'Lote ' + vesp.lote + ' · começa amanhã');
+        if (cv) { cv.dataset.naoConta = '1'; add(cv); }
+      }
       if (fs.apanha) {
         add(cartaoFicha(av, 'apanha', fs.apanha.lote, p + 'Apanha / abate', 'Lote ' + fs.apanha.lote + ' · uma vez'));
         add(cartaoFicha(av, 'vazio', fs.apanha.lote, p + 'Vazio sanitário', 'Lote ' + fs.apanha.lote + ' · uma vez'));
@@ -484,7 +490,7 @@
     });
     var tf = 0, tt = 0, soma = { ok: 0, na: 0, nf: 0, sm: 0 }, emAberto = [];
     cards.forEach(function (c) {
-      if (!c.dataset.t) return;
+      if (!c.dataset.t || c.dataset.naoConta) return;
       tf += +c.dataset.f; tt += +c.dataset.t;
       ['ok', 'na', 'nf', 'sm'].forEach(function (k) { soma[k] += +c.dataset[k] || 0; });
       if (+c.dataset.f < +c.dataset.t) emAberto.push(c.dataset.id);
