@@ -1,7 +1,7 @@
 /* Checklist dos Aviários — app do celular (Material Design 3) */
 (function () {
   'use strict';
-  var VERSAO = 'v92';   // igual ao <meta name="versao-pagina"> do index.html e ao CACHE do sw.js
+  var VERSAO = 'v93';   // igual ao <meta name="versao-pagina"> do index.html e ao CACHE do sw.js
   var DIAS = ['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom'];
   var SEMANAL_PADRAO = '2026-12-16';
   var S = {
@@ -189,15 +189,12 @@
 
   /* ---------- dados ---------- */
   /* Dia em que o carregamento termina: início (dia + hora) + 12 h. Sem hora = conta 00:00 */
-  function fimCarregamento(dia, hora) {
-    var m = /^(\d{2}):(\d{2})$/.exec(hora || ''), min = (m ? +m[1] * 60 + +m[2] : 0) + 12 * 60;
-    return CL.addDays(dia, Math.floor(min / 1440));
-  }
+  function fimCarregamento(dia, hora) { return CL.diaApanha({ apanha: dia, apanhaHora: hora }); }
   /* Lotes vindos da planilha: a "apanha" que vale para as fichas é o dia em que o carregamento termina (a planilha guarda o
      início em apanhaIni + apanhaHora); a preparação do próximo lote em branco vale o dia seguinte (marcada como "auto") */
   function prepAutomatica(boot) {
     if (!boot || !boot.lotes) return;
-    boot.lotes.forEach(function (l) { if (l.apanha && !l.apanhaIni) { l.apanhaIni = l.apanha; l.apanha = fimCarregamento(l.apanha, l.apanhaHora); } });
+    boot.lotes.forEach(function (l) { if (l.apanha && !l.apanhaIni) { l.apanhaIni = l.apanha; l.apanha = l.apanhaFim = fimCarregamento(l.apanha, l.apanhaHora); } });
     var avs = {}; boot.lotes.forEach(function (l) { avs[l.u] = 1; });
     Object.keys(avs).forEach(function (u) {
       var rs = CL.lotesDa(boot.lotes, u);
@@ -328,7 +325,7 @@
   async function marcarVarios(lista) {
     if (travadoPorMotivo(lista.map(function (o) { return { f: o.f, r: o.r, i: o.i }; }))) return;
     var t = Date.now(), ops = lista.map(function (o) { return { id: uuid(), u: o.u, f: o.f, r: o.r, i: o.i, v: String(o.v), t: t }; });
-    guardarConcDia(ops);
+    ops = ops.concat(opsDoDia(ops));
     ops.forEach(function (op) { S.fila[CL.chave(op.u, op.f, op.r, op.i)] = op; S.filaN++; });
     S.marcouEm = Date.now();
     pintar();
@@ -339,9 +336,11 @@
   async function marcar(u, f, r, i, v, adiar) {
     if (travadoPorMotivo([{ f: f, r: r, i: i }])) return;
     var op = { id: uuid(), u: u, f: f, r: r, i: i, v: String(v), t: Date.now() };
-    guardarConcDia([op]);
+    var extras = opsDoDia([op]);
     S.fila[CL.chave(u, f, r, i)] = op; S.filaN++; S.marcouEm = Date.now();   // já vale na tela antes de gravar no celular
+    extras.forEach(function (o) { S.fila[CL.chave(o.u, o.f, o.r, o.i)] = o; S.filaN++; });
     var gravado = Core.enfileirar(op);
+    for (var k = 0; k < extras.length; k++) Core.enfileirar(extras[k]);
     /* vindo de um campo de texto (ao sair dele), espera o toque que causou a saída terminar antes de redesenhar a tela */
     if (adiar) setTimeout(pintar, 350); else pintar();
     await gravado;
@@ -505,8 +504,8 @@
       /* véspera da apanha (fechar silo, erguer linhas): a ficha de apanha já aparece, junto com a diária */
       var vesp = !fs.apanha && fs.alojado && fs.alojado.apanha === CL.addDays(D, 1) ? fs.alojado : null;
       if (vesp) grupos.apanha.push({ av: av, id: av.id, nome: av.nome, ref: vesp.lote, vesp: true });
-      if (fs.apanha) {
-        grupos.apanha.push({ av: av, id: av.id, nome: av.nome, ref: fs.apanha.lote });
+      if (fs.apanha) {   // apanha: só no dia em que o carregamento termina (e na véspera, acima); vazio: 7 dias
+        if (D === fs.apanha.apanha) grupos.apanha.push({ av: av, id: av.id, nome: av.nome, ref: fs.apanha.lote });
         grupos.vazio.push({ av: av, id: av.id, nome: av.nome, ref: fs.apanha.lote });
       }
     });
@@ -530,6 +529,7 @@
     cards = cards.filter(function (c) {
       var m = c._m; if (UMA_VEZ.indexOf(m.ficha) < 0) return true;
       if (!(m.p && m.p.t && m.p.f === m.p.t)) return m.pode || gestor();   // incompleta: some para o granjeiro quando o prazo acabou
+      if (m.p.nf) return true;   // tem tarefa não feita: continua aparecendo nos dias da janela para ser feita
       var t = ultimaMarca(m.uid, m.ficha, m.refs); return t && diaDaConclusao(m, t) === D;
     });
     var tf = 0, tt = 0, soma = { ok: 0, na: 0, nf: 0, sm: 0 }, emAberto = [];
@@ -562,7 +562,8 @@
     var hr = new Date().getHours(), ola = hr < 12 ? 'Bom dia' : hr < 18 ? 'Boa tarde' : 'Boa noite';
     var idades = avs.map(function (av) {
       var fs = CL.fases(S.boot.lotes, av.id, D), num = String(av.nome || '').replace(/\D/g, ''), n = num ? 'Aviário ' + ('0' + num).slice(-2) : (av.nome || 'Aviário');
-      return h('span', null, n + ' - ' + (fs.alojado ? idadeLote(D, fs.alojado.aloj) : fs.apanha ? (D === fs.apanha.apanha ? 'apanha' : 'vazio sanitário') : fs.preparacao ? 'preparação' : 'sem lote'));
+      var es = estadoAv(av.id, D);
+      return h('span', null, n + ' - ' + (es.t === 'alojado' ? idadeLote(D, es.lote.aloj) : es.t === 'apanha' ? 'apanha' : es.t === 'vazio' ? 'vazio sanitário' : es.t === 'preparacao' ? 'preparação' : 'sem lote'));
     });
     wrap.appendChild(h('section', { class: 'heroi-bloco' },
       h('div', { class: 'avatar' }, ic('galinha')),
@@ -587,23 +588,29 @@
   }
 
   /* hora da última marcação feita numa ficha (para saber em que dia ela foi preenchida) */
-  /* Ficha de uma vez por lote completa: aparece no dia da última marcação. Se essa marcação foi uma correção
-     do responsável feita olhando outro dia, vale o dia que estava na tela (guardado neste celular). */
-  var CONC_DIA = 'checklist-dia-da-conclusao';
-  function lerConcDia() { try { return JSON.parse(localStorage.getItem(CONC_DIA) || '{}') || {}; } catch (e) { return {}; } }
-  function guardarConcDia(ops) {
-    if (!gestor() || !S.corrigir || !S.dia) return;
-    var lote = ops.filter(function (o) { return ['forno_inicio', 'forno_fim', 'preparacao', 'apanha', 'vazio'].indexOf(o.f) >= 0 && !/#m$/.test(o.i); });
-    if (!lote.length) return;
-    var x = lerConcDia();
-    lote.forEach(function (o) { x[String(o.u).split(':')[0] + '|' + o.f + '|' + o.r] = { d: S.dia, t: o.t }; });
-    var ks = Object.keys(x); if (ks.length > 300) ks.sort(function (a, b) { return x[a].t - x[b].t; }).slice(0, ks.length - 300).forEach(function (k) { delete x[k]; });
-    try { localStorage.setItem(CONC_DIA, JSON.stringify(x)); } catch (e) {}
+  /* Ficha de uma vez por lote completa: aparece no dia que estava na tela quando ela foi marcada pela última vez.
+     Esse dia vai junto com as marcações (item "#dia" da ficha, um por aviário/forno) e fica na planilha, igual em todos os celulares. */
+  var FICHAS_LOTE = ['forno_inicio', 'forno_fim', 'preparacao', 'apanha', 'vazio'];
+  function opsDoDia(ops) {
+    if (!(S.versaoServidor >= 7)) return [];
+    var dia = S.dia || hoje(), feitos = {}, out = [];
+    ops.forEach(function (o) {
+      if (FICHAS_LOTE.indexOf(o.f) < 0 || /#(m|dia)$/.test(o.i)) return;
+      var k = o.u + '|' + o.f + '|' + o.r; if (feitos[k]) return; feitos[k] = 1;
+      var v = val(o.u, o.f, o.r, '#dia'); if (v && String(v.v) === dia) return;
+      out.push({ id: uuid(), u: o.u, f: o.f, r: o.r, i: '#dia', v: dia, t: o.t });
+    });
+    return out;
   }
   function diaDaConclusao(m, t) {
-    var x = lerConcDia(), melhor = null;
-    m.refs.forEach(function (r) { var e = x[m.uid + '|' + m.ficha + '|' + r]; if (e && (!melhor || e.t > melhor.t)) melhor = e; });
-    return melhor && Math.abs(melhor.t - t) < 120e3 ? melhor.d : CL.dateStr(t);   // a última marcação foi essa correção
+    var melhor = null;
+    function olhar(k, e) {
+      var p = k.split('|'); if (p[1] !== m.ficha || p[3] !== '#dia' || m.refs.indexOf(p[2]) < 0) return;
+      if (p[0] !== m.uid && p[0].indexOf(m.uid + ':') !== 0) return;
+      if (!melhor || e.t > melhor.t) melhor = e;
+    }
+    [S.hist, S.estado, S.fila].forEach(function (o) { Object.keys(o).forEach(function (k) { olhar(k, o[k]); }); });
+    return melhor && /^\d{4}-\d{2}-\d{2}$/.test(String(melhor.v)) ? String(melhor.v) : CL.dateStr(t);
   }
   function ultimaMarca(uid, ficha, refs) {
     var max = 0;
@@ -749,11 +756,26 @@
     setTimeout(function () { els.forEach(function (e) { e.classList.remove('pulsa'); }); }, 7700);
   }
 
+  /* Situação do aviário no dia D: alojado (idade), apanha (dia em que o carregamento termina), vazio sanitário
+     (depois disso até o alojamento do próximo lote), preparação ou sem lote */
+  function estadoAv(avId, D) {
+    var fs = CL.fases(S.boot.lotes, avId, D);
+    if (fs.alojado) return { t: 'alojado', lote: fs.alojado };
+    var rs = CL.lotesDa(S.boot.lotes, avId), ult = null, prox = null;
+    rs.forEach(function (r, i) { var A = CL.diaApanha(r); if (A && A <= D) { ult = r; prox = rs[i + 1] || null; } });
+    if (ult) {
+      var A = CL.diaApanha(ult);
+      if (D === A) return { t: 'apanha', lote: ult };
+      if (!prox || !prox.aloj || D < prox.aloj) return { t: 'vazio', lote: ult };
+    }
+    if (fs.preparacao) return { t: 'preparacao', lote: fs.preparacao };
+    return { t: 'sem' };
+  }
   function blocoAviario(av, D) {
     var fs = CL.fases(S.boot.lotes, av.id, D), lote = null, grande, sub = '';
     if (fs.alojado) { lote = fs.alojado.lote; sub = 'Alojado em ' + CL.br(fs.alojado.aloj).slice(0, 5); var idade = CL.diffDays(D, fs.alojado.aloj); grande = h('div', { class: 'idade' }, h('b', null, idade + 'º'), ' dia'); }
-    else if (fs.apanha) { lote = fs.apanha.lote; grande = h('div', { class: 'idade sem' }, 'Apanha / vazio'); }
-    else grande = h('div', { class: 'idade sem' }, 'Sem lote');
+    else { var es = estadoAv(av.id, D); if (es.t === 'apanha' || es.t === 'vazio') { lote = es.lote.lote; grande = h('div', { class: 'idade sem' }, es.t === 'apanha' ? 'Apanha' : 'Vazio sanitário'); } }
+    if (!grande) grande = h('div', { class: 'idade sem' }, 'Sem lote');
     if (fs.preparacao) sub += (sub ? ' · ' : '') + 'preparando o ' + fs.preparacao.lote + (fs.preparacao.aloj ? ' (chega ' + CL.br(fs.preparacao.aloj).slice(0, 5) + ')' : '');
     return h('div', { class: 'av' }, h('small', null, (av.nome || '—') + (lote ? ' · Lote ' + lote : '')), grande, sub ? h('small', { class: 'aloj' }, sub) : null);
   }
@@ -1006,8 +1028,18 @@
   function fornosAtivos(u, ficha, D) {
     var out = [];
     aviariosDe(u).forEach(function (av) {
-      var fs = CL.fases(S.boot.lotes, av.id, D); if (!fs.forno) return;
-      FORNOS.forEach(function (F) { out.push({ id: av.id + ':' + F, nome: (av.nome ? av.nome.replace(/^AV(\d)$/, 'AV0$1') + ' - ' : '') + 'Forno 0' + F.slice(1), ref: ficha === 'forno' ? D : fs.forno.lote, av: av, fs: fs }); });
+      var fs = CL.fases(S.boot.lotes, av.id, D), r = null;
+      /* janelas: início do aquecimento = véspera e dia do alojamento; controle diário = período do forno;
+         ao terminar = último dia do forno e o seguinte */
+      CL.lotesDa(S.boot.lotes, av.id).forEach(function (l) {
+        if (!l.aloj) return;
+        var ff = CL.fimForno(l);
+        if (ficha === 'forno_inicio' ? D >= CL.addDays(l.aloj, -1) && D <= l.aloj
+          : ficha === 'forno_fim' ? D >= ff && D <= CL.addDays(ff, 1)
+          : D >= CL.addDays(l.aloj, -1) && D <= ff) r = l;
+      });
+      if (!r) return;
+      FORNOS.forEach(function (F) { out.push({ id: av.id + ':' + F, nome: (av.nome ? av.nome.replace(/^AV(\d)$/, 'AV0$1') + ' - ' : '') + 'Forno 0' + F.slice(1), ref: ficha === 'forno' ? D : r.lote, av: av, fs: fs }); });
     });
     return out;
   }
@@ -1027,7 +1059,7 @@
     var avs = [], sub;
     alvos.forEach(function (a) { if (avs.indexOf(a.av) < 0) avs.push(a.av); });
     if (ficha === 'forno') sub = avs.map(function (av) { var fs = CL.fases(S.boot.lotes, av.id, D); return (av.nome ? av.nome + ' ' : '') + 'dia ' + (CL.diffDays(D, fs.forno.aloj) + 2); }).join(' · ') + ' do aquecimento';
-    else sub = 'Uma vez por lote · ' + avs.map(function (av) { return (av.nome ? av.nome + ' ' : '') + 'lote ' + CL.fases(S.boot.lotes, av.id, D).forno.lote; }).join(' · ');
+    else sub = 'Uma vez por lote · ' + avs.map(function (av) { var a = alvos.filter(function (x) { return x.av === av; })[0]; return (av.nome ? av.nome + ' ' : '') + 'lote ' + a.ref; }).join(' · ');
     var refConf = ficha === 'forno' ? D : alvos[0].ref;
     var det = cartao(ficha + '@' + D + '@' + u.id, titulo, sub, progressoAlvos(alvos, ficha), pode, corpo, u, ficha, refConf);
     det._m.refs = alvos.map(function (a) { return a.ref; });
@@ -1300,7 +1332,8 @@
   function ladoAviarios(u, D) {
     return aviariosDe(u).map(function (av) {
       var fs = CL.fases(S.boot.lotes, av.id, D), n = av.nome || '';
-      return fs.alojado ? n + ' ' + CL.diffDays(D, fs.alojado.aloj) + 'º' : fs.apanha ? n + ' vazio' : fs.preparacao ? n + ' preparação' : n + ' sem lote';
+      var es = estadoAv(av.id, D);
+      return es.t === 'alojado' ? n + ' ' + CL.diffDays(D, es.lote.aloj) + 'º' : es.t === 'apanha' ? n + ' apanha' : es.t === 'vazio' ? n + ' vazio' : es.t === 'preparacao' ? n + ' preparação' : n + ' sem lote';
     }).join(' · ');
   }
   function telaPainel() {
@@ -1390,12 +1423,13 @@
   }
 
   /* Lotes: um cartão por núcleo (na ordem da aba Unidades); ao abrir, um bloco por aviário com os lotes já abertos, datas em grade */
-  function fimVazioDe(rs, i) { var r = rs[i], n = rs[i + 1]; return r.fimVazio || (n && n.aloj ? CL.addDays(n.aloj, -1) : null); }   // igual ao CL.fimVazio
+  function fimVazioDe(rs, i) { return CL.fimVazio(rs, i); }
   function situacaoLote(av, l, D) {
     var fs = CL.fases(S.boot.lotes, av.id, D), rs = CL.lotesDa(S.boot.lotes, av.id), i = -1;
     rs.forEach(function (r, k) { if (r.lote === l.lote) i = k; });
     if (fs.alojado && fs.alojado.lote === l.lote) return { t: idadeLote(D, l.aloj), c: 'ativo' };
-    if (fs.apanha && fs.apanha.lote === l.lote) return { t: D === l.apanha ? 'apanha' : 'vazio sanitário', c: 'ativo' };
+    var es = estadoAv(av.id, D);
+    if ((es.t === 'apanha' || es.t === 'vazio') && es.lote.lote === l.lote) return { t: es.t === 'apanha' ? 'apanha' : 'vazio sanitário', c: 'ativo' };
     if (fs.preparacao && fs.preparacao.lote === l.lote) return { t: 'preparação', c: 'ativo' };
     if (!l.prep && !l.aloj && !l.apanha) return { t: 'sem datas', c: '' };
     var fv = i >= 0 ? fimVazioDe(rs, i) : null;
@@ -1405,7 +1439,7 @@
   function telaLotes() {
     var D = hoje();
     var box = h('div', null, h('h2', { class: 'titulo-l' }, 'Datas dos lotes'),
-      h('p', { class: 'apoio', style: 'margin:0 0 8px' }, 'As fichas de cada aviário seguem estas datas. Na apanha, coloque o dia e a hora em que o carregamento começa: o app soma 12 h, e a preparação do próximo lote começa no dia seguinte ao fim do carregamento.'));
+      h('p', { class: 'apoio', style: 'margin:0 0 8px' }, 'As fichas de cada aviário seguem estas datas. Na apanha, coloque o dia e a hora em que o carregamento começa: o app soma 12 h. O vazio sanitário dura 7 dias a partir do fim do carregamento, e a preparação do próximo lote começa no dia seguinte.'));
     var campos = [['prep', 'Preparação'], ['aloj', 'Alojamento'], ['fimForno', 'Fim do forno'], ['apanha', 'Apanha'], ['fimVazio', 'Fim do vazio']];
     S.boot.unidades.forEach(function (u) {
       var avs = aviariosDe(u);

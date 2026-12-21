@@ -39,34 +39,47 @@ var CL = (function () {
     });
   }
   function fimForno(r) { return r.fimForno || (r.aloj ? addDays(r.aloj, 14) : null); }
+  /* Dia em que o carregamento termina: início da apanha (dia + hora, coluna J) + 12 h. Sem hora = conta 00:00 */
+  function diaApanha(r) {
+    if (!r || !r.apanha) return null;
+    if (r.apanhaFim) return r.apanhaFim;
+    var m = /^(\d{2}):(\d{2})$/.exec(r.apanhaHora || ''), min = (m ? +m[1] * 60 + +m[2] : 0) + 12 * 60;
+    return addDays(r.apanha, Math.floor(min / 1440));
+  }
+  /* Vazio sanitário: do dia em que o carregamento termina, por 7 dias (sem passar do dia antes do próximo alojamento) */
   function fimVazio(rs, i) {
-    var r = rs[i], next = rs[i + 1];
+    var r = rs[i], next = rs[i + 1], A = diaApanha(r), fim = null;
     if (r.fimVazio) return r.fimVazio;
-    if (next && next.aloj) return addDays(next.aloj, -1);
-    return null;
+    if (A) fim = addDays(A, 6);
+    if (next && next.aloj) { var antes = addDays(next.aloj, -1); if (!fim || antes < fim) fim = antes; }
+    return fim;
   }
 
   /* Em que fase cada lote está no dia D */
   function fases(lotes, u, D) {
     var rs = lotesDa(lotes, u), f = { alojado: null, forno: null, preparacao: null, apanha: null };
     rs.forEach(function (r, i) {
-      if (r.aloj && r.aloj <= D && (!r.apanha || D < r.apanha)) f.alojado = r;
+      var A = diaApanha(r);
+      if (r.aloj && r.aloj <= D && (!A || D < A)) f.alojado = r;
       if (r.aloj && D >= addDays(r.aloj, -1) && D <= fimForno(r)) f.forno = r;
       if (r.prep && D >= r.prep && (!r.aloj || D <= r.aloj)) f.preparacao = r;
-      if (r.apanha && D >= r.apanha) { var fv = fimVazio(rs, i); if (!fv || D <= fv) f.apanha = r; }
+      if (A && D >= A) { var fv = fimVazio(rs, i); if (!fv || D <= fv) f.apanha = r; }
     });
     return f;
   }
 
-  /* Até quando dá para marcar uma ficha "por lote" (null = ainda aberta) */
+  /* Até quando dá para marcar uma ficha "por lote" (null = ainda aberta): o último dia da janela de cada ficha + 24 h
+     apanha: véspera e dia em que o carregamento termina · vazio: 7 dias · forno início: véspera e dia do alojamento ·
+     forno fim: último dia do forno e o seguinte · preparação: até o alojamento */
   function prazoLote(lotes, u, ficha, lote) {
     var rs = lotesDa(lotes, u), i = -1;
     rs.forEach(function (r, k) { if (String(r.lote) === String(lote)) i = k; });
     if (i < 0) return null;
     var r = rs[i], fim = null;
     if (ficha === 'preparacao' || ficha === 'forno_inicio') fim = r.aloj || null;
-    else if (ficha === 'forno_fim') fim = r.fimForno || null;
-    else if (ficha === 'apanha' || ficha === 'vazio') fim = fimVazio(rs, i);
+    else if (ficha === 'forno_fim') fim = fimForno(r) ? addDays(fimForno(r), 1) : null;
+    else if (ficha === 'apanha') fim = diaApanha(r);
+    else if (ficha === 'vazio') fim = fimVazio(rs, i);
     return fim ? fimDoDiaMaisPrazo(fim) : null;
   }
 
@@ -91,7 +104,7 @@ var CL = (function () {
     if (ctx.admin) return { status: 'correcao', motivo: '', t: t };
     if (op.f === 'conferido') return { status: 'recusado', motivo: 'Só o responsável confere', t: t };
     if (op.f === 'visitas') { if (!/^v[0-9a-z]{4,24}$/.test(String(op.i)) || String(op.v).length > 600) return { status: 'recusado', motivo: 'Visita inválida', t: t }; }
-    else if (op.f !== 'assinatura' && !ctx.itemExiste(op.f, String(op.i).replace(/#m$/, ''))) return { status: 'recusado', motivo: 'Item desconhecido', t: t };
+    else if (op.f !== 'assinatura' && !(String(op.i) === '#dia' && FICHAS[op.f].per === 'lote') && !ctx.itemExiste(op.f, String(op.i).replace(/#m$/, ''))) return { status: 'recusado', motivo: 'Item desconhecido', t: t };   // #dia = dia na tela quando a ficha de lote foi marcada
     var j = janela(ctx, op.u, op.f, op.r);
     if (t < j.ini) return { status: 'recusado', motivo: 'Período ainda não começou', t: t };
     if (j.fim !== null && t > j.fim) return { status: 'recusado', motivo: 'Prazo de ' + PRAZO_H + ' h encerrado', t: t };
@@ -126,7 +139,7 @@ var CL = (function () {
     DAY: DAY, PRAZO_H: PRAZO_H, FICHAS: FICHAS,
     dayStart: dayStart, dateStr: dateStr, addDays: addDays, diffDays: diffDays, weekday: weekday, mondayOf: mondayOf,
     br: br, lotesDa: lotesDa, fases: fases, prazoLote: prazoLote, janela: janela, validar: validar,
-    chave: chave, juntar: juntar, marcado: marcado, naoSeAplica: naoSeAplica, naoFeito: naoFeito, respondido: respondido, entregaDia: entregaDia, semanaDaFicha: semanaDaFicha, fimForno: fimForno
+    chave: chave, juntar: juntar, marcado: marcado, naoSeAplica: naoSeAplica, naoFeito: naoFeito, respondido: respondido, entregaDia: entregaDia, semanaDaFicha: semanaDaFicha, fimForno: fimForno, diaApanha: diaApanha, fimVazio: fimVazio
   };
 })();
 if (typeof module !== 'undefined') module.exports = CL;
