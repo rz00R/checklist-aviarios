@@ -1,7 +1,7 @@
 /* Checklist dos Aviários — app do celular (Material Design 3) */
 (function () {
   'use strict';
-  var VERSAO = 'v91';   // igual ao <meta name="versao-pagina"> do index.html e ao CACHE do sw.js
+  var VERSAO = 'v92';   // igual ao <meta name="versao-pagina"> do index.html e ao CACHE do sw.js
   var DIAS = ['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom'];
   var SEMANAL_PADRAO = '2026-12-16';
   var S = {
@@ -328,6 +328,7 @@
   async function marcarVarios(lista) {
     if (travadoPorMotivo(lista.map(function (o) { return { f: o.f, r: o.r, i: o.i }; }))) return;
     var t = Date.now(), ops = lista.map(function (o) { return { id: uuid(), u: o.u, f: o.f, r: o.r, i: o.i, v: String(o.v), t: t }; });
+    guardarConcDia(ops);
     ops.forEach(function (op) { S.fila[CL.chave(op.u, op.f, op.r, op.i)] = op; S.filaN++; });
     S.marcouEm = Date.now();
     pintar();
@@ -338,6 +339,7 @@
   async function marcar(u, f, r, i, v, adiar) {
     if (travadoPorMotivo([{ f: f, r: r, i: i }])) return;
     var op = { id: uuid(), u: u, f: f, r: r, i: i, v: String(v), t: Date.now() };
+    guardarConcDia([op]);
     S.fila[CL.chave(u, f, r, i)] = op; S.filaN++; S.marcouEm = Date.now();   // já vale na tela antes de gravar no celular
     var gravado = Core.enfileirar(op);
     /* vindo de um campo de texto (ao sair dele), espera o toque que causou a saída terminar antes de redesenhar a tela */
@@ -528,7 +530,7 @@
     cards = cards.filter(function (c) {
       var m = c._m; if (UMA_VEZ.indexOf(m.ficha) < 0) return true;
       if (!(m.p && m.p.t && m.p.f === m.p.t)) return m.pode || gestor();   // incompleta: some para o granjeiro quando o prazo acabou
-      var t = ultimaMarca(m.uid, m.ficha, m.refs); return t && CL.dateStr(t) === D;
+      var t = ultimaMarca(m.uid, m.ficha, m.refs); return t && diaDaConclusao(m, t) === D;
     });
     var tf = 0, tt = 0, soma = { ok: 0, na: 0, nf: 0, sm: 0 }, emAberto = [];
     cards.forEach(function (c) {
@@ -585,6 +587,24 @@
   }
 
   /* hora da última marcação feita numa ficha (para saber em que dia ela foi preenchida) */
+  /* Ficha de uma vez por lote completa: aparece no dia da última marcação. Se essa marcação foi uma correção
+     do responsável feita olhando outro dia, vale o dia que estava na tela (guardado neste celular). */
+  var CONC_DIA = 'checklist-dia-da-conclusao';
+  function lerConcDia() { try { return JSON.parse(localStorage.getItem(CONC_DIA) || '{}') || {}; } catch (e) { return {}; } }
+  function guardarConcDia(ops) {
+    if (!gestor() || !S.corrigir || !S.dia) return;
+    var lote = ops.filter(function (o) { return ['forno_inicio', 'forno_fim', 'preparacao', 'apanha', 'vazio'].indexOf(o.f) >= 0 && !/#m$/.test(o.i); });
+    if (!lote.length) return;
+    var x = lerConcDia();
+    lote.forEach(function (o) { x[String(o.u).split(':')[0] + '|' + o.f + '|' + o.r] = { d: S.dia, t: o.t }; });
+    var ks = Object.keys(x); if (ks.length > 300) ks.sort(function (a, b) { return x[a].t - x[b].t; }).slice(0, ks.length - 300).forEach(function (k) { delete x[k]; });
+    try { localStorage.setItem(CONC_DIA, JSON.stringify(x)); } catch (e) {}
+  }
+  function diaDaConclusao(m, t) {
+    var x = lerConcDia(), melhor = null;
+    m.refs.forEach(function (r) { var e = x[m.uid + '|' + m.ficha + '|' + r]; if (e && (!melhor || e.t > melhor.t)) melhor = e; });
+    return melhor && Math.abs(melhor.t - t) < 120e3 ? melhor.d : CL.dateStr(t);   // a última marcação foi essa correção
+  }
   function ultimaMarca(uid, ficha, refs) {
     var max = 0;
     function olhar(k, t, v) {
