@@ -1,7 +1,7 @@
 /* Checklist dos Aviários — app do celular (Material Design 3) */
 (function () {
   'use strict';
-  var VERSAO = 'v95';   // igual ao <meta name="versao-pagina"> do index.html e ao CACHE do sw.js
+  var VERSAO = 'v96';   // igual ao <meta name="versao-pagina"> do index.html e ao CACHE do sw.js
   var DIAS = ['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom'];
   var SEMANAL_PADRAO = '2026-12-16';
   var S = {
@@ -99,8 +99,9 @@
   function icFrango(idade) {
     var ns = 'http://www.w3.org/2000/svg', s = document.createElementNS(ns, 'svg');
     s.setAttribute('viewBox', '0 0 24 24'); s.setAttribute('class', 'ic cor'); s.setAttribute('aria-hidden', 'true');
-    s.innerHTML = FRANGOS[Math.max(0, Math.min(6, Math.floor((idade + 3) / 7)))]; return s;
+    s.innerHTML = FRANGOS[estagioFrango(idade)]; return s;
   }
+  function estagioFrango(idade) { return Math.max(0, Math.min(6, Math.floor((idade + 3) / 7))); }
   function ic(nome, cls) {
     var ns = 'http://www.w3.org/2000/svg', s = document.createElementNS(ns, 'svg'), p = document.createElementNS(ns, 'path');
     s.setAttribute('viewBox', '0 0 24 24'); s.setAttribute('class', 'ic' + (cls ? ' ' + cls : '')); s.setAttribute('aria-hidden', 'true');
@@ -575,17 +576,23 @@
     var wrap = h('div', { class: 'tela-dia' }), _ap = wrap.appendChild.bind(wrap);
     wrap.appendChild = function (x) { return x ? _ap(x) : null; };
     var hr = new Date().getHours(), ola = hr < 12 ? 'Bom dia' : hr < 18 ? 'Boa tarde' : 'Boa noite';
-    var idadeMax = -1;   // idade do lote mais velho alojado no núcleo: escolhe o desenho do frango no topo
-    avs.forEach(function (av) { var e = estadoAv(av.id, D); if (e.t === 'alojado') idadeMax = Math.max(idadeMax, CL.diffDays(D, e.lote.aloj)); });
-    var idades = avs.map(function (av) {
-      var fs = CL.fases(S.boot.lotes, av.id, D), num = String(av.nome || '').replace(/\D/g, ''), n = num ? 'Aviário ' + ('0' + num).slice(-2) : (av.nome || 'Aviário');
-      var es = estadoAv(av.id, D);
-      return h('span', null, n + ' - ' + (es.t === 'alojado' ? idadeLote(D, es.lote.aloj) : es.t === 'apanha' ? 'apanha' : es.t === 'vazio' ? 'vazio sanitário' : es.t === 'preparacao' ? 'preparação' : 'sem lote'));
+    /* topo: um desenho para cada aviário, em cima do texto dele; se os desenhos forem iguais, um só no meio.
+       Com frango alojado, o frango da idade do lote; sem frango, o mesmo ícone do cartão da fase */
+    var topo = avs.map(function (av) {
+      var num = String(av.nome || '').replace(/\D/g, ''), n = num ? 'Aviário ' + ('0' + num).slice(-2) : (av.nome || 'Aviário');
+      var es = estadoAv(av.id, D), dias = es.t === 'alojado' ? CL.diffDays(D, es.lote.aloj) : null;
+      return { des: dias === null ? es.t : 'frango' + estagioFrango(dias),
+        ico: function () { return dias === null ? ic(ICONE_FICHA[es.t] || 'galinha') : icFrango(dias); },
+        txt: h('span', null, n + ' - ' + (dias === null ? NOME_FASE[es.t] : dias ? dias + 'º dia' : 'Alojamento')) };
     });
+    var varios = topo.some(function (x) { return x.des !== topo[0].des; }), nome = h('div', { class: 'nome-nucleo' }, u.nome);
+    var idades = h('div', { class: 'idades' + (varios ? ' varios' : '') + (topo.length < 2 ? ' uma' : '') }, topo.map(function (x) {
+      return varios ? h('div', null, h('div', { class: 'avatar' }, x.ico()), x.txt) : x.txt;
+    }));
     wrap.appendChild(h('section', { class: 'heroi-bloco' },
-      h('div', { class: 'avatar' }, idadeMax >= 0 ? icFrango(idadeMax) : ic('galinha')),
-      h('div', { class: 'nome-nucleo' }, u.nome),
-      h('div', { class: 'idades' }, idades),
+      varios ? idades : h('div', { class: 'avatar' }, topo.length ? topo[0].ico() : ic('galinha')),
+      nome,
+      varios ? null : idades,
       h('h2', null, ola + ', ' + primeiroNome(S.boot.nome) + '!')));
     wrap.appendChild(cartaoDias(D, u));
     if (modoAdmin || us.length > 1) wrap.appendChild(h('div', { class: 'topo' },
@@ -774,24 +781,26 @@
   }
 
   /* Situação do aviário no dia D: alojado (idade), apanha (dia em que o carregamento termina), vazio sanitário
-     (depois disso até o alojamento do próximo lote), preparação ou sem lote */
+     (até o fim do vazio), preparação (daí até o alojamento do próximo lote) ou sem lote */
   function estadoAv(avId, D) {
     var fs = CL.fases(S.boot.lotes, avId, D);
     if (fs.alojado) return { t: 'alojado', lote: fs.alojado };
-    var rs = CL.lotesDa(S.boot.lotes, avId), ult = null, prox = null;
-    rs.forEach(function (r, i) { var A = CL.diaApanha(r); if (A && A <= D) { ult = r; prox = rs[i + 1] || null; } });
-    if (ult) {
-      var A = CL.diaApanha(ult);
-      if (D === A) return { t: 'apanha', lote: ult };
-      if (!prox || !prox.aloj || D < prox.aloj) return { t: 'vazio', lote: ult };
+    var rs = CL.lotesDa(S.boot.lotes, avId), k = -1;
+    rs.forEach(function (r, i) { var A = CL.diaApanha(r); if (A && A <= D) k = i; });
+    var prox = rs[k + 1] || null;
+    if (k >= 0 && (!prox || !prox.aloj || D < prox.aloj)) {
+      if (D === CL.diaApanha(rs[k])) return { t: 'apanha', lote: rs[k] };
+      if (D <= CL.fimVazio(rs, k)) return { t: 'vazio', lote: rs[k] };
+      return { t: 'preparacao', lote: prox };
     }
     if (fs.preparacao) return { t: 'preparacao', lote: fs.preparacao };
     return { t: 'sem' };
   }
+  var NOME_FASE = { apanha: 'Apanha', vazio: 'Vazio sanitário', preparacao: 'Preparação', sem: 'Sem lote' };
   function blocoAviario(av, D) {
     var fs = CL.fases(S.boot.lotes, av.id, D), lote = null, grande, sub = '';
     if (fs.alojado) { lote = fs.alojado.lote; sub = 'Alojado em ' + CL.br(fs.alojado.aloj).slice(0, 5); var idade = CL.diffDays(D, fs.alojado.aloj); grande = h('div', { class: 'idade' }, h('b', null, idade + 'º'), ' dia'); }
-    else { var es = estadoAv(av.id, D); if (es.t === 'apanha' || es.t === 'vazio') { lote = es.lote.lote; grande = h('div', { class: 'idade sem' }, es.t === 'apanha' ? 'Apanha' : 'Vazio sanitário'); } }
+    else { var es = estadoAv(av.id, D); if (es.t === 'apanha' || es.t === 'vazio') lote = es.lote.lote; if (es.t !== 'sem') grande = h('div', { class: 'idade sem' }, NOME_FASE[es.t]); }
     if (!grande) grande = h('div', { class: 'idade sem' }, 'Sem lote');
     if (fs.preparacao) sub += (sub ? ' · ' : '') + 'preparando o ' + fs.preparacao.lote + (fs.preparacao.aloj ? ' (chega ' + CL.br(fs.preparacao.aloj).slice(0, 5) + ')' : '');
     return h('div', { class: 'av' }, h('small', null, (av.nome || '—') + (lote ? ' · Lote ' + lote : '')), grande, sub ? h('small', { class: 'aloj' }, sub) : null);

@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" id="cor-tema" content="#F3F5F9">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self' https://script.google.com https://*.googleusercontent.com http://localhost:8787; manifest-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
-<meta name="versao-pagina" content="v95"><!-- tem que ser igual à VERSAO do app.js e ao CACHE do sw.js -->
+<meta name="versao-pagina" content="v96"><!-- tem que ser igual à VERSAO do app.js e ao CACHE do sw.js -->
 <script src="tema.js"></script>
 <title>Checklist Aviários</title>
 <link rel="manifest" href="manifest.webmanifest">
@@ -153,7 +153,14 @@ button.estado { border: 0; font: inherit; font-size: 13px; font-weight: 500; cur
 .heroi-bloco .avatar { width: 118px; height: 118px; margin: 0 auto; border-radius: 50%; background: #2E4A78; border: 4px solid var(--azul); display: grid; place-items: center; }
 .heroi-bloco .avatar .ic { width: 78px; height: 78px; }
 .heroi-bloco .nome-nucleo { margin-top: 12px; font-size: 17px; }
-.heroi-bloco .idades { margin-top: 2px; font-size: 14px; opacity: .75; display: flex; justify-content: center; flex-wrap: wrap; gap: 2px 20px; }
+.heroi-bloco .idades { margin: 4px -12px 0; font-size: 13px; display: grid; grid-template-columns: 1fr 1fr; gap: 12px 6px; }
+.heroi-bloco .idades.uma { grid-template-columns: 1fr; }
+.heroi-bloco .idades span { opacity: .75; white-space: nowrap; }
+.heroi-bloco .idades.varios { margin-top: 0; }
+.heroi-bloco .idades.varios .avatar { width: 104px; height: 104px; margin-bottom: 10px; }
+.heroi-bloco .idades.varios .avatar .ic { width: 66px; height: 66px; }
+.heroi-bloco .idades.varios span { display: block; }
+@media (max-width: 345px) { .heroi-bloco .idades { font-size: 11.5px; } }
 .heroi-bloco h2 { margin: 34px 0 0; text-align: left; font-size: 27px; font-weight: 300; line-height: 1.2; letter-spacing: .2px; }
 .heroi-bloco.volta { display: block; text-align: left; padding: 8px 20px 64px; }
 .heroi-bloco.volta h2 { margin: 6px 0 0; font-size: 24px; }
