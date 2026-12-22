@@ -1,7 +1,7 @@
 /* Checklist dos Aviários — app do celular (Material Design 3) */
 (function () {
   'use strict';
-  var VERSAO = 'v98';   // igual ao <meta name="versao-pagina"> do index.html e ao CACHE do sw.js
+  var VERSAO = 'v99';   // igual ao <meta name="versao-pagina"> do index.html e ao CACHE do sw.js
   var DIAS = ['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom'];
   var SEMANAL_PADRAO = '2026-12-16';
   var S = {
@@ -216,7 +216,9 @@
       var rs = CL.lotesDa(boot.lotes, u);
       rs.forEach(function (r, i) {
         var n = rs[i + 1];
-        if (r.apanha && n && (!n.prep || n.prepAuto)) { n.prep = CL.addDays(r.apanha, 1); n.prepAuto = true; }
+        /* uma fase depois da outra: a preparação começa no dia seguinte ao fim do vazio. Data igual à da regra antiga
+           (dia seguinte ao carregamento, que o próprio app gravava) também conta como automática */
+        if (r.apanha && n && (!n.prep || n.prepAuto || n.prep === CL.addDays(r.apanha, 1))) { n.prep = CL.addDays(CL.fimVazio(rs, i), 1); n.prepAuto = true; }
       });
     });
   }
@@ -525,7 +527,7 @@
     var lotesRacao = {}, temRacao = false, grupos = { preparacao: [], apanha: [], vazio: [] };
     avs.forEach(function (av) {
       var fs = CL.fases(S.boot.lotes, av.id, D);
-      var lr = fs.alojado || fs.preparacao; if (lr) { lotesRacao[av.nome] = lr.lote; temRacao = true; }   // ração: cada aviário no lote dele
+      var lr = fs.alojado || fs.preparacao || proximoLote(av.id, D); if (lr) { lotesRacao[av.nome] = lr.lote; temRacao = true; }   // ração: cada aviário no lote dele
       if (fs.preparacao) grupos.preparacao.push({ av: av, id: av.id, nome: av.nome, ref: fs.preparacao.lote });
       /* véspera da apanha (fechar silo, erguer linhas): a ficha de apanha já aparece, junto com a diária */
       var vesp = !fs.apanha && fs.alojado && fs.alojado.apanha === CL.addDays(D, 1) ? fs.alojado : null;
@@ -788,6 +790,13 @@
     if (!visivel) els[0].scrollIntoView({ behavior: 'smooth', block: 'nearest' });
     els.forEach(function (e) { e.classList.remove('pulsa'); void e.offsetWidth; e.classList.add('pulsa'); });
     setTimeout(function () { els.forEach(function (e) { e.classList.remove('pulsa'); }); }, 7700);
+  }
+
+  /* No vazio sanitário: o lote que vem depois (já cadastrado), para a ração que chegar antes da preparação */
+  function proximoLote(avId, D) {
+    var rs = CL.lotesDa(S.boot.lotes, avId), k = -1;
+    rs.forEach(function (r, i) { var A = CL.diaApanha(r); if (A && A <= D) k = i; });
+    return k >= 0 ? rs[k + 1] || null : null;
   }
 
   /* Situação do aviário no dia D: alojado (idade), apanha (dia em que o carregamento termina), vazio sanitário
@@ -1515,7 +1524,7 @@
   function telaLotes() {
     var D = hoje();
     var box = h('div', null, h('h2', { class: 'titulo-l' }, 'Datas dos lotes'),
-      h('p', { class: 'apoio', style: 'margin:0 0 8px' }, 'As fichas de cada aviário seguem estas datas. Na apanha, coloque o dia e a hora em que o carregamento começa: o app soma 12 h. O vazio sanitário dura 7 dias a partir do fim do carregamento, e a preparação do próximo lote começa no dia seguinte.'));
+      h('p', { class: 'apoio', style: 'margin:0 0 8px' }, 'As fichas de cada aviário seguem estas datas. Na apanha, coloque o dia e a hora em que o carregamento começa: o app soma 12 h. O vazio sanitário dura 7 dias a partir do fim do carregamento, e a preparação do próximo lote começa no dia seguinte ao fim do vazio.'));
     var campos = [['prep', 'Preparação'], ['aloj', 'Alojamento'], ['fimForno', 'Fim do forno'], ['apanha', 'Apanha'], ['fimVazio', 'Fim do vazio']];
     S.boot.unidades.forEach(function (u) {
       var avs = aviariosDe(u);
@@ -1537,7 +1546,7 @@
         var todos = CL.lotesDa(S.boot.lotes, av.id), ls = todos.slice(-2);
         var bloco = h('div', { class: 'av-lotes', 'data-av': av.id }, h('div', { class: 'av-tit' }, h('b', null, av.nome || 'Aviário')));
         ls.forEach(function (l) {
-          var st = situacaoLote(av, l, D), k = todos.indexOf(l), prox = todos[k + 1];
+          var st = situacaoLote(av, l, D), k = todos.indexOf(l);
           var grade = h('div', { class: 'datas' });
           campos.forEach(function (c) {
             var auto = c[0] === 'fimForno' && !l.fimForno && l.aloj ? CL.fimForno(l) : c[0] === 'fimVazio' && !l.fimVazio ? fimVazioDe(todos, k) : null;
@@ -1554,9 +1563,7 @@
                 onchange: async function (e) {
                 var v = e.target.value, o = {}, dia = v.slice(0, 10), hora = ap ? v.slice(11, 16) : '';
                 if (ap) { o.apanha = dia; o.apanhaHora = hora; } else o[c[0]] = v;
-                var foi = await salvarLote(av.id, l.lote, o);
-                /* preparação do próximo lote = dia seguinte ao fim do carregamento (só se estiver em branco ou automática) */
-                if (foi && ap && dia && prox && (!prox.prep || prox.prepAuto)) await salvarLote(av.id, prox.lote, { prep: CL.addDays(fimCarregamento(dia, hora), 1) });
+                await salvarLote(av.id, l.lote, o);   // a preparação do próximo lote em branco é calculada (prepAutomatica) e acompanha qualquer mudança
               } })));
           });
           bloco.appendChild(h('div', { class: 'lote-mini', 'data-lote': l.lote },
