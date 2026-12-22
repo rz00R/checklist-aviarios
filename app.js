@@ -1,7 +1,7 @@
 /* Checklist dos Aviários — app do celular (Material Design 3) */
 (function () {
   'use strict';
-  var VERSAO = 'v97';   // igual ao <meta name="versao-pagina"> do index.html e ao CACHE do sw.js
+  var VERSAO = 'v98';   // igual ao <meta name="versao-pagina"> do index.html e ao CACHE do sw.js
   var DIAS = ['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom'];
   var SEMANAL_PADRAO = '2026-12-16';
   var S = {
@@ -486,6 +486,14 @@
     if (inp) setTimeout(function () { inp.focus(); }, 50);
   }
 
+  /* Janela com opções para tocar (uma por linha) */
+  function escolher(titulo, texto, ops) {
+    dialogo(titulo, texto, null, 'x', null);
+    var ac = document.querySelector('#dialogo .acoes'); ac.className = 'acoes opcoes'; var cancelar = ac.firstChild; ac.textContent = '';
+    ops.forEach(function (o) { ac.appendChild(h('button', { class: 'btn', onclick: function () { cancelar.click(); o.ok(); } }, o.t)); });
+    ac.appendChild(cancelar);
+  }
+
   function telaCodigo() {
     var inp = h('input', { type: 'text', placeholder: 'Código de acesso', autocapitalize: 'characters', class: 'campo' });
     return h('div', { class: 'card', style: 'padding:24px 20px;margin-top:24px' },
@@ -514,10 +522,10 @@
     if (D === qua) add(cartaoFicha(u, 'semanal', seg, 'Teste de motores', sem + 'hoje é quarta-feira'));
     else if (D > qua && ps.f < ps.t && (gestor() ? D <= CL.addDays(qua, 1) : editavel(u.id, 'semanal', seg)))   // atrasado só até acabar o prazo (quinta); depois, só escolhendo a quarta
       add(cartaoFicha(u, 'semanal', seg, 'Teste de motores · atrasado', sem + 'era para quarta ' + CL.br(qua).slice(0, 5)));
-    var loteRacao = null, grupos = { preparacao: [], apanha: [], vazio: [] };
+    var lotesRacao = {}, temRacao = false, grupos = { preparacao: [], apanha: [], vazio: [] };
     avs.forEach(function (av) {
       var fs = CL.fases(S.boot.lotes, av.id, D);
-      if (!loteRacao) loteRacao = (fs.alojado || fs.preparacao || {}).lote;
+      var lr = fs.alojado || fs.preparacao; if (lr) { lotesRacao[av.nome] = lr.lote; temRacao = true; }   // ração: cada aviário no lote dele
       if (fs.preparacao) grupos.preparacao.push({ av: av, id: av.id, nome: av.nome, ref: fs.preparacao.lote });
       /* véspera da apanha (fechar silo, erguer linhas): a ficha de apanha já aparece, junto com a diária */
       var vesp = !fs.apanha && fs.alojado && fs.alojado.apanha === CL.addDays(D, 1) ? fs.alojado : null;
@@ -540,7 +548,7 @@
       if (c && vesps.length === al.length) c.dataset.naoConta = '1';   // só véspera: não conta para concluir o dia
       add(c);
     });
-    if (loteRacao) add(cartaoRacao(u, loteRacao, D));
+    if (temRacao) add(cartaoRacao(u, lotesRacao, D));
     if (S.versaoServidor >= 6) add(cartaoVisitas(u, D));   // sempre por último; não conta para concluir o dia
     /* fichas de uma vez só por lote: depois de completas, só aparecem no dia em que foram feitas */
     var UMA_VEZ = ['forno_inicio', 'forno_fim', 'preparacao', 'apanha', 'vazio'];
@@ -753,8 +761,8 @@
         dialogo('Concluir o dia ' + CL.br(D).slice(0, 5) + '?', 'Isso registra que você terminou as fichas de hoje.', null, 'Concluir', concluir);
       } }, 'Concluir', ic('seta2', 'p'));
     }
-    return h('div', { class: 'faixa-dia' + (feito ? ' feito' : '') },
-      h('div', { class: 'tx' }, h('small', null, ic(feito ? 'feitoTudo' : 'relogio', 'p'), (D === hoje() ? 'Hoje' : CL.br(D).slice(0, 5)) + ' · ' + tf + ' de ' + tt + ' itens'), h('b', null, tit)), acao,
+    return h('div', { class: 'faixa-dia' + (feito ? ' feito' : ''), 'data-conta': tf + ' de ' + tt },
+      h('div', { class: 'tx' }, h('small', null, ic(feito ? 'feitoTudo' : 'relogio', 'p'), (D === hoje() ? 'Hoje' : CL.br(D).slice(0, 5)) + ' • ' + (tt ? Math.floor(100 * tf / tt) : 0) + '% concluído'), h('b', null, tit)), acao,
       S.avisoFaixa && Date.now() < S.avisoFaixa.ate ? capaAviso(false) : null);
   }
 
@@ -1151,7 +1159,7 @@
     return h('span', { class: 'meta' }, ic('relogio'), p.join(' · '));
   }
 
-  function campoItem(u, ficha, ref, x, pode) {
+  function campoItem(u, ficha, ref, x, pode, serve) {
     var v = val(u.id, ficha, ref, x.id), atual = v ? v.v : '';
     var salvar = function (novo, adiar) { if (String(novo) !== String(atual)) { atual = novo; marcar(u.id, ficha, ref, x.id, novo, adiar); } };
     if (x.tipo === 'aviso') return h('div', { class: 'aviso' }, ic('alerta'), h('div', { class: 'txt-aviso' }, h('span', { class: 'lin-aviso' }, x.texto)));
@@ -1172,6 +1180,7 @@
     else if (OPCOES[ficha + '|' + x.id] || x.tipo === 'aviario') {
       // escolha em botões (sem lista suspensa e sem opção vazia)
       var ops = OPCOES[ficha + '|' + x.id] || (u.aviarios || []);
+      if (serve) ops = ops.filter(serve);   // aviário em outro lote: a entrega é dele em outro registro
       if (atual && ops.indexOf(atual) < 0) ops = ops.concat([atual]);
       var rot = function (o) { return x.tipo === 'aviario' ? String(o).replace(/^AV(\d)$/, 'AV0$1') : o; };
       input = h('div', { class: 'pavs escolha', role: 'radiogroup' }, ops.map(function (o) {
@@ -1191,22 +1200,25 @@
     return Object.keys(refs).sort(function (a, b) { return parseInt(a.split('#')[1], 36) - parseInt(b.split('#')[1], 36); });
   }
 
-  function cartaoRacao(u, lote, D) {
-    var refs = entregasDo(u.id, lote), corpo = [], itens = itensDa('racao'), aberta = false, nConc = 0, nDia = 0, nDiaConc = 0;
+  /* lotesAv = {AV1: '2606', AV2: '2607'}: cada entrega fica no lote do aviário que recebeu a ração */
+  function cartaoRacao(u, lotesAv, D) {
+    var lotes = Object.keys(lotesAv).map(function (a) { return lotesAv[a]; }).filter(function (l, i, t) { return t.indexOf(l) === i; }), lote = lotes[0];
+    var refs = lotes.reduce(function (t, l) { return t.concat(entregasDo(u.id, l)); }, []).sort(function (a, b) { return parseInt(a.split('#')[1], 36) - parseInt(b.split('#')[1], 36); });
+    var corpo = [], itens = itensDa('racao'), aberta = false, nConc = 0, nDia = 0, nDiaConc = 0;
     var campoData = (itens.filter(function (x) { return x.tipo === 'data'; })[0] || {}).id;
     var podeCriar = !gestor() || (admin() && S.corrigir);
-    if (!refs.length) corpo.push(h('p', { class: 'dica' }, 'Nenhuma entrega registrada neste lote. Preencha na hora da descarga.'));
+    if (!refs.length) corpo.push(h('p', { class: 'dica' }, 'Nenhuma entrega registrada ' + (lotes.length > 1 ? 'nestes lotes' : 'neste lote') + '. Preencha na hora da descarga.'));
     refs.forEach(function (ref, n) {
-      var pode = editavel(u.id, 'racao', ref), dt = val(u.id, 'racao', ref, campoData), p = progresso(u.id, 'racao', ref);
+      var pode = editavel(u.id, 'racao', ref), dt = val(u.id, 'racao', ref, campoData), p = progresso(u.id, 'racao', ref), qualAv = val(u.id, 'racao', ref, 'racAV');
       var fim = val(u.id, 'assinatura', ref, 'ok'), concluida = fim && CL.marcado(fim.v);
       if (concluida) nConc++;
       if (dt && dt.v === D) { nDia++; if (concluida) nDiaConc++; }
       if (!concluida && pode && S.versaoServidor >= 2) aberta = true;
       var bloco = h('details', { class: 'entrega', open: !concluida && pode && !S.fechados['ent' + ref] },
-        h('summary', null, h('span', null, 'Entrega ' + (n + 1) + (dt && dt.v ? ' · ' + CL.br(dt.v).slice(0, 5) : '')),
+        h('summary', null, h('span', null, 'Entrega ' + (n + 1) + (dt && dt.v ? ' · ' + CL.br(dt.v).slice(0, 5) : '') + (qualAv && qualAv.v ? ' · ' + String(qualAv.v).replace(/^AV(\d)$/, 'AV0$1') : '')),
           h('span', { class: 'apoio' }, concluida ? '✓ concluída' : pode ? p.f + '/' + p.t : 'fechada')));
       bloco.addEventListener('toggle', function () { S.fechados['ent' + ref] = !bloco.open; });
-      itens.forEach(function (x) { bloco.appendChild(campoItem(u, 'racao', ref, x, pode)); });
+      itens.forEach(function (x) { bloco.appendChild(campoItem(u, 'racao', ref, x, pode, x.tipo === 'aviario' ? function (a) { return !lotesAv[a] || lotesAv[a] === ref.split('#')[0]; } : null)); });
       if (pode && podeCriar && S.versaoServidor >= 2) bloco.appendChild(h('div', { class: 'acoes' }, concluida
         ? h('button', { class: 'btn texto', onclick: function () { marcar(u.id, 'assinatura', ref, 'ok', 0); } }, 'Reabrir entrega')
         : h('button', { class: 'btn', onclick: function () {
@@ -1222,9 +1234,21 @@
       corpo.push(bloco);
     });
     if (podeCriar && !aberta) corpo.push(h('div', { class: 'acoes' }, h('button', {
-      class: 'btn tonal', onclick: function () { if (campoData) marcar(u.id, 'racao', lote + '#' + agoraCerta().toString(36), campoData, D); }
+      class: 'btn tonal', onclick: function () {
+        if (!campoData) return;
+        function nova(l, a) {
+          var ref = l + '#' + agoraCerta().toString(36), ops = [{ u: u.id, f: 'racao', r: ref, i: campoData, v: D }];
+          if (a) ops.push({ u: u.id, f: 'racao', r: ref, i: 'racAV', v: a });
+          marcarVarios(ops);
+        }
+        if (lotes.length < 2) { nova(lote); return; }
+        escolher('Ração para qual aviário?', 'Os aviários estão em lotes diferentes.', Object.keys(lotesAv).map(function (a) {
+          return { t: String(a).replace(/^AV(\d)$/, 'AV0$1') + ' · lote ' + lotesAv[a], ok: function () { nova(lotesAv[a], a); } };
+        }));
+      }
     }, ic('mais'), 'Registrar entrega de ração')));
-    var det = cartao('racao@' + lote + '@' + u.id, 'Recebimento de ração', 'Lote ' + lote, null, true, corpo, u, 'racao', lote, refs.length ? refs.length + (refs.length > 1 ? ' entregas' : ' entrega') : '');
+    var det = cartao('racao@' + lote + '@' + u.id, 'Recebimento de ração', lotes.length > 1 ? Object.keys(lotesAv).map(function (a) { return a + ' lote ' + lotesAv[a]; }).join(' · ') : 'Lote ' + lote, null, true, corpo, u, 'racao', lote, refs.length ? refs.length + (refs.length > 1 ? ' entregas' : ' entrega') : '',
+      lotes.length > 1 ? { conf: lotes.map(function (l) { return { id: u.id, ref: l }; }) } : null);
     /* bloco da tela inicial: olha só as entregas do dia escolhido */
     if (nDia && nDiaConc === nDia) { det._m.feito = true; det._m.linha = nDia > 1 ? nDia + ' entregas concluídas' : 'Entrega concluída'; }
     else if (nDia) det._m.linha = nDiaConc ? nDiaConc + ' de ' + nDia + ' entregas concluídas' : 'Entrega em aberto';
@@ -1464,7 +1488,7 @@
     } catch (e) { dialogo('Não salvou', String(e.message || e)); }
   }
   function pedirNumero(u, avs, av, l) {
-    if (!(S.versaoServidor >= 8)) { dialogo('Falta atualizar a planilha', 'Para trocar o número do lote, cole o código novo no Apps Script da planilha e implante como "Nova versão".'); return; }
+    if (!(S.versaoServidor >= 9)) { dialogo('Falta atualizar a planilha', 'Para trocar o número do lote, cole o código novo no Apps Script da planilha e implante como "Nova versão".'); return; }
     var iguais = avs.filter(function (a) { return a.id !== av.id && CL.lotesDa(S.boot.lotes, a.id).some(function (x) { return x.lote === l.lote; }); });
     dialogo('Número do lote', u.nome + (av.nome ? ' · ' + av.nome : '') + ' — 4 dígitos (ano + sequência). O que já foi marcado neste lote continua nele.',
       { valor: l.lote, inputmode: 'numeric', placeholder: '2701', marca: iguais.length ? 'Trocar também no ' + iguais.map(function (a) { return a.nome; }).join(' e ') : null }, 'Salvar', function (n, todos) {
@@ -1563,6 +1587,7 @@
     if (!I.av || avs.every(function (a) { return a.id !== I.av; })) I.av = avs[0].id;
     var porAviario = ['forno', 'lote'].indexOf(I.tipo) >= 0, precisaLote = ['forno', 'lote', 'racao'].indexOf(I.tipo) >= 0;
     var lotes = CL.lotesDa(S.boot.lotes, porAviario ? I.av : avs[0].id);
+    if (!porAviario) avs.slice(1).forEach(function (a) { CL.lotesDa(S.boot.lotes, a.id).forEach(function (l) { if (lotes.every(function (x) { return x.lote !== l.lote; })) lotes.push(l); }); });   // ração: lotes dos dois aviários
     if ((!I.lote || lotes.every(function (l) { return l.lote !== I.lote; })) && lotes.length) I.lote = lotes[lotes.length - 1].lote;
     function campo(rot, el) { return h('label', { class: 'campo-wrap', style: 'padding:8px 0' }, h('span', null, rot), el); }
     var form = h('div', { class: 'painel-card noprint' }, h('h3', null, 'Gerar ficha para imprimir'),
