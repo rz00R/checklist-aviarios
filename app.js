@@ -1,7 +1,7 @@
 /* Checklist dos Aviários — app do celular (Material Design 3) */
 (function () {
   'use strict';
-  var VERSAO = 'v96';   // igual ao <meta name="versao-pagina"> do index.html e ao CACHE do sw.js
+  var VERSAO = 'v97';   // igual ao <meta name="versao-pagina"> do index.html e ao CACHE do sw.js
   var DIAS = ['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom'];
   var SEMANAL_PADRAO = '2026-12-16';
   var S = {
@@ -474,12 +474,14 @@
     var el = document.getElementById('dialogo'), inp = null;
     function fechar() { el.textContent = ''; if (S.dlgAberto) { S.dlgAberto = false; S.ignorarPop = true; history.back(); } }
     if (campo) inp = h('input', { class: 'campo', type: campo.tipo || 'text', value: campo.valor || '', placeholder: campo.placeholder || '', inputmode: campo.inputmode || null });
+    var marca = campo && campo.marca ? h('input', { type: 'checkbox', checked: true }) : null;
     el.textContent = '';
     el.appendChild(h('div', { class: 'veu', onclick: function (e) { if (e.target === e.currentTarget) fechar(); } },
       h('div', { class: 'dialogo', role: 'dialog', 'aria-modal': 'true' }, h('h2', null, titulo), texto ? h('p', null, texto) : null, inp,
+        marca ? h('label', { class: 'dlg-marca' }, marca, campo.marca) : null,
         h('div', { class: 'acoes' },
           botao ? h('button', { class: 'btn texto', onclick: fechar }, 'Cancelar') : null,
-          h('button', { class: 'btn texto', onclick: function () { var v = inp ? inp.value.trim() : true; fechar(); if (ok) ok(v); } }, botao || 'OK')))));
+          h('button', { class: 'btn texto', onclick: function () { var v = inp ? inp.value.trim() : true, m = marca ? marca.checked : false; fechar(); if (ok) ok(v, m); } }, botao || 'OK')))));
     if (!S.dlgAberto) { S.dlgAberto = true; history.pushState(history.state, ''); }
     if (inp) setTimeout(function () { inp.focus(); }, 50);
   }
@@ -1448,6 +1450,30 @@
     } catch (e) { dialogo('Não salvou', String(e.message || e)); return false; }
   }
 
+  /* Trocar o número de um lote já cadastrado: o servidor leva junto tudo o que foi marcado nele */
+  async function trocarNumero(us, de, para) {
+    if (!navigator.onLine) { dialogo('Sem internet', 'Precisa de internet para alterar os lotes.'); return; }
+    try {
+      await Core.sincronizar();   // envia antes o que estiver esperando neste celular
+      var cfg = await Core.get('cfg');
+      var r = await fetch(cfg.api, { method: 'POST', body: JSON.stringify({ c: cfg.c, trocaLote: { us: us, de: de, para: para }, desde: (await Core.get('cursor')) || 0 }) });
+      var j = await r.json(); if (!j.ok) throw new Error(j.erro);
+      await Core.put('boot', j.boot);
+      await Core.sincronizar(true);
+      await carregar(); pintar();
+    } catch (e) { dialogo('Não salvou', String(e.message || e)); }
+  }
+  function pedirNumero(u, avs, av, l) {
+    if (!(S.versaoServidor >= 8)) { dialogo('Falta atualizar a planilha', 'Para trocar o número do lote, cole o código novo no Apps Script da planilha e implante como "Nova versão".'); return; }
+    var iguais = avs.filter(function (a) { return a.id !== av.id && CL.lotesDa(S.boot.lotes, a.id).some(function (x) { return x.lote === l.lote; }); });
+    dialogo('Número do lote', u.nome + (av.nome ? ' · ' + av.nome : '') + ' — 4 dígitos (ano + sequência). O que já foi marcado neste lote continua nele.',
+      { valor: l.lote, inputmode: 'numeric', placeholder: '2701', marca: iguais.length ? 'Trocar também no ' + iguais.map(function (a) { return a.nome; }).join(' e ') : null }, 'Salvar', function (n, todos) {
+        if (n === l.lote) return;
+        if (!/^\d{4}$/.test(n)) { dialogo('Número inválido', 'Use 4 dígitos, por exemplo 2701.'); return; }
+        trocarNumero([av.id].concat(todos ? iguais.map(function (a) { return a.id; }) : []), l.lote, n);
+      });
+  }
+
   /* Lotes: um cartão por núcleo (na ordem da aba Unidades); ao abrir, um bloco por aviário com os lotes já abertos, datas em grade */
   function fimVazioDe(rs, i) { return CL.fimVazio(rs, i); }
   function situacaoLote(av, l, D) {
@@ -1510,7 +1536,7 @@
               } })));
           });
           bloco.appendChild(h('div', { class: 'lote-mini', 'data-lote': l.lote },
-            h('div', { class: 'cab' }, h('b', null, 'Lote ' + l.lote), h('span', { class: 'st ' + st.c }, st.t)), grade));
+            h('div', { class: 'cab' }, admin() ? h('button', { class: 'lote-nome', 'aria-label': 'Trocar o número do lote ' + l.lote, onclick: function () { pedirNumero(u, avs, av, l); } }, h('b', null, 'Lote ' + l.lote), ic('editar', 'p')) : h('b', null, 'Lote ' + l.lote), h('span', { class: 'st ' + st.c }, st.t)), grade));
         });
         if (!ls.length) bloco.appendChild(h('p', { class: 'apoio', style: 'margin:6px 0 0' }, 'Nenhum lote cadastrado.'));
         var ult = ls.length ? Number(ls[ls.length - 1].lote) : 0, num = ult ? String(ult + 1) : '';
