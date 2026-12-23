@@ -1,14 +1,24 @@
 /* Service worker: deixa o app abrir sem internet e envia as marcações quando a conexão voltar. */
 importScripts('logic.js', 'core.js');
-var CACHE = 'checklist-v101';
+var CACHE = 'checklist-v102';
 var ARQUIVOS = ['./', 'index.html', 'tema.js', 'app.js', 'logic.js', 'core.js', 'config.js', 'manifest.webmanifest', 'icone-192.png', 'icone-512.png', 'fontes/outfit-latin-300-normal.woff2', 'fontes/outfit-latin-400-normal.woff2', 'fontes/outfit-latin-500-normal.woff2', 'fontes/outfit-latin-600-normal.woff2', 'fontes/outfit-latin-700-normal.woff2'];
 
 /* Pede sempre o arquivo novo ao GitHub, passando por fora da cópia guardada no meio do caminho (CDN),
    para a página e o programa virem sempre da mesma versão */
 function fresco(url) { var u = new URL(url, location.href); u.searchParams.set('_', Date.now().toString(36)); return fetch(u.href, { cache: 'no-store' }); }
+/* Instala a versão nova inteira ou nenhuma: se algum arquivo falhar ou vier de outra versão (publicação ainda pela metade),
+   desiste e continua valendo a versão que já está no celular; tenta de novo na próxima vez */
 self.addEventListener('install', function (e) {
-  e.waitUntil(caches.open(CACHE).then(function (c) {
-    return Promise.all(ARQUIVOS.map(function (a) { return fresco(a).then(function (r) { if (r.ok) return c.put(new URL(a, location.href).href, r); }); }));
+  var v = CACHE.replace('checklist-', '');
+  e.waitUntil(Promise.all(ARQUIVOS.map(function (a) {
+    return fresco(a).then(function (r) {
+      if (!r.ok) throw new Error('falhou ' + a);
+      var marca = a === 'app.js' ? "VERSAO = '" + v + "'" : a === './' || a === 'index.html' ? 'content="' + v + '"' : null;
+      if (!marca) return [a, r];
+      return r.clone().text().then(function (t) { if (t.indexOf(marca) < 0) throw new Error('outra versão ' + a); return [a, r]; });
+    });
+  })).then(function (rs) {
+    return caches.open(CACHE).then(function (c) { return Promise.all(rs.map(function (x) { return c.put(new URL(x[0], location.href).href, x[1]); })); });
   }).then(function () { return self.skipWaiting(); }));
 });
 self.addEventListener('activate', function (e) {
@@ -19,14 +29,11 @@ self.addEventListener('activate', function (e) {
 self.addEventListener('fetch', function (e) {
   var u = new URL(e.request.url);
   if (e.request.method !== 'GET' || u.origin !== location.origin) return;
-  // Com internet: sempre a versão mais nova. Sem internet: a cópia guardada.
+  // Sempre a cópia guardada, na hora: com sinal fraco, esperar a internet deixava o app preso na tela de abertura.
+  // A versão nova é baixada por trás (install) e entra inteira quando está pronta.
   e.respondWith(caches.open(CACHE).then(function (c) {
-    var limpo = u.origin + u.pathname;
-    return fresco(limpo).then(function (r) {
-      if (r.ok) c.put(limpo, r.clone());
-      return r;
-    }).catch(function () {
-      return c.match(e.request, { ignoreSearch: true }).then(function (salvo) { return salvo || c.match('index.html'); });
+    return c.match(u.origin + u.pathname).then(function (salvo) {
+      return salvo || fresco(u.origin + u.pathname).catch(function () { return c.match('index.html'); });
     });
   }));
 });

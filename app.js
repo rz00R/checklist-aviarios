@@ -1,7 +1,7 @@
 /* Checklist dos Aviários — app do celular (Material Design 3) */
 (function () {
   'use strict';
-  var VERSAO = 'v101';   // igual ao <meta name="versao-pagina"> do index.html e ao CACHE do sw.js
+  var VERSAO = 'v102';   // igual ao <meta name="versao-pagina"> do index.html e ao CACHE do sw.js
   var DIAS = ['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom'];
   var SEMANAL_PADRAO = '2026-12-16';
   var S = {
@@ -1944,7 +1944,18 @@
       else if (gestor() || S.filaN) enviar(false);
     }, 60000);
     if ('serviceWorker' in navigator) {
-      navigator.serviceWorker.register('sw.js').catch(function () {});
+      var tinha = !!navigator.serviceWorker.controller, versaoNova = false;
+      navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(function (r) {
+        if (!r) return;
+        document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible') r.update().catch(function () {}); });
+      }).catch(function () {});
+      /* versão nova pronta no celular: recarrega só na tela inicial, sem nada aberto nem sendo digitado */
+      var trocar = function () {
+        if (!versaoNova || S.ficha || S.visitaForm || document.querySelector('#dialogo .dialogo') || /^(INPUT|TEXTAREA|SELECT)$/.test((document.activeElement || {}).tagName || '')) return;
+        versaoNova = false; location.reload();
+      };
+      navigator.serviceWorker.addEventListener('controllerchange', function () { if (tinha) { versaoNova = true; trocar(); } tinha = true; });
+      document.addEventListener('visibilitychange', trocar);
       navigator.serviceWorker.addEventListener('message', async function (e) { if (e.data === 'atualizado') { await carregar(); pintar(); } });
     }
     window.addEventListener('beforeinstallprompt', function (e) { e.preventDefault(); S.instalar = e; mostrarInstalar(); });
