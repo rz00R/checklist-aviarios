@@ -1,7 +1,7 @@
 /* Checklist dos Aviários — app do celular (Material Design 3) */
 (function () {
   'use strict';
-  var VERSAO = 'v99';   // igual ao <meta name="versao-pagina"> do index.html e ao CACHE do sw.js
+  var VERSAO = 'v100';   // igual ao <meta name="versao-pagina"> do index.html e ao CACHE do sw.js
   var DIAS = ['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom'];
   var SEMANAL_PADRAO = '2026-12-16';
   var S = {
@@ -497,12 +497,15 @@
   }
 
   function telaCodigo() {
-    var inp = h('input', { type: 'text', placeholder: 'Código de acesso', autocapitalize: 'characters', class: 'campo' });
+    var inp = h('input', { type: 'text', placeholder: 'Cole o link ou digite o código', autocapitalize: 'off', autocomplete: 'off', spellcheck: 'false', class: 'campo' });
     return h('div', { class: 'card', style: 'padding:24px 20px;margin-top:24px' },
       h('h2', { class: 'titulo-l', style: 'margin-top:0' }, 'Entrar'),
-      h('p', { class: 'apoio' }, 'Abra o link que você recebeu pelo WhatsApp, ou digite o seu código:'),
+      h('p', { class: 'apoio' }, 'Copie o link que você recebeu pelo WhatsApp e cole aqui:'),
       inp,
-      h('div', { style: 'margin-top:16px' }, h('button', { class: 'btn largo', onclick: function () { if (inp.value.trim()) entrarCom(inp.value.trim().toUpperCase(), null); } }, 'Entrar')));
+      h('div', { style: 'margin-top:16px' }, h('button', { class: 'btn largo', onclick: function () {
+        var t = inp.value.trim(), m = t.match(/[#?&]c=([A-Za-z0-9]+)/); if (!t) return;
+        if (m) entrarCom(m[1], new URLSearchParams(t.slice(t.indexOf('#') + 1)).get('api')); else entrarCom(t, null);
+      } }, 'Entrar')));
   }
 
   /* ---------- dia ---------- */
@@ -1907,8 +1910,12 @@
       if (tent < 2) { sessionStorage.setItem('recarregouVersao', tent + 1); setTimeout(function () { location.reload(); }, tent ? 4000 : 300); return; }
     } else sessionStorage.removeItem('recarregouVersao');
     var hs = new URLSearchParams(location.hash.slice(1));
+    /* iPhone: o app aberto pelo ícone não enxerga o que o Safari guardou. Sem o manifest e com o link no endereço,
+       "Adicionar à Tela de Início" guarda o link inteiro no ícone, e o app já abre com o acesso da pessoa. */
+    var iosNoSafari = iOS() && !instalado();
+    if (iosNoSafari) { var lm = document.querySelector('link[rel="manifest"]'); if (lm) lm.remove(); }
     if (hs.get('c')) {
-      history.replaceState(null, '', location.pathname);
+      if (!iosNoSafari) history.replaceState(null, '', location.pathname);
       await entrarCom(hs.get('c').trim().toUpperCase(), hs.get('api'));
     } else {
       await carregar(); pintar();
@@ -1948,12 +1955,14 @@
     });
   }
 
+  function instalado() { return window.matchMedia('(display-mode: standalone)').matches || !!navigator.standalone; }
+  function iOS() { return /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1); }
   function mostrarInstalar() {
     var el = document.getElementById('instalar');
-    var instalado = window.matchMedia('(display-mode: standalone)').matches || navigator.standalone;
     el.textContent = '';
-    if (instalado || !S.cfg) return;
+    if (instalado() || !S.cfg) return;
     if (S.instalar) el.appendChild(h('button', { class: 'btn tonal', onclick: function () { S.instalar.prompt(); S.instalar = null; mostrarInstalar(); } }, ic('baixar'), 'Instalar o app neste celular'));
+    else if (iOS()) el.appendChild(h('p', { class: 'apoio' }, 'Para instalar: toque em Compartilhar e em "Adicionar à Tela de Início".'));
     else el.appendChild(h('p', { class: 'apoio' }, 'Dica: no menu do navegador, toque em "Adicionar à tela inicial" para usar sem internet.'));
   }
 
