@@ -1,7 +1,7 @@
 /* Checklist dos Aviários — app do celular (Material Design 3) */
 (function () {
   'use strict';
-  var VERSAO = 'v100';   // igual ao <meta name="versao-pagina"> do index.html e ao CACHE do sw.js
+  var VERSAO = 'v101';   // igual ao <meta name="versao-pagina"> do index.html e ao CACHE do sw.js
   var DIAS = ['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom'];
   var SEMANAL_PADRAO = '2026-12-16';
   var S = {
@@ -907,6 +907,7 @@
     /* guarda a rolagem pelo primeiro dia que aparece inteiro (não por pixels: a lista cresce quando chegam dias antigos).
        Cada dia mostra o dia da semana (ou Hoje) e, embaixo, a data em letra menor */
     function ancorar() {
+      if (!linha.isConnected || !linha.offsetWidth) return;   // faixa já trocada por outra: não mede nada certo
       var x = linha.scrollLeft, el = linha.firstElementChild;
       while (el && el.offsetLeft < x - 2) el = el.nextElementSibling;
       if (el && el.dataset.dia) S.diasAncora = { chave: chave, dia: el.dataset.dia };
@@ -930,6 +931,7 @@
     });
     /* posição da rolagem: a que a pessoa deixou, ou o dia escolhido encostado à direita */
     requestAnimationFrame(function () {
+      if (!linha.isConnected || !linha.offsetWidth) return;
       var an = S.diasAncora, el = an && an.chave === chave ? linha.querySelector('[data-dia="' + an.dia + '"]') : null;
       if (el) linha.scrollLeft = el.offsetLeft;
       else {
