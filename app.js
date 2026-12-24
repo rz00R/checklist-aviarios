@@ -1,7 +1,7 @@
 /* Checklist dos Aviários — app do celular (Material Design 3) */
 (function () {
   'use strict';
-  var VERSAO = 'v104';   // igual ao <meta name="versao-pagina"> do index.html e ao CACHE do sw.js
+  var VERSAO = 'v105';   // igual ao <meta name="versao-pagina"> do index.html e ao CACHE do sw.js
   var DIAS = ['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom'];
   var SEMANAL_PADRAO = '2026-12-16';
   var S = {
@@ -433,13 +433,20 @@
     else if (S.sincronizando) { cls += ' gira'; icone = 'sync'; txt = S.filaN ? 'Enviando ' + S.filaN : 'Atualizando'; longo = 'Atualizando com a planilha…'; }
     else if (S.filaN) { cls += ' off'; icone = 'sync'; txt = S.filaN + ' a enviar'; longo = S.filaN + ' marcação(ões) esperando para enviar.'; }
     else { txt = S.ultimoContato ? 'Salvo ' + hora(S.ultimoContato) : 'Salvo'; longo = 'Tudo salvo na planilha' + (S.ultimoContato ? ' (última vez às ' + hora(S.ultimoContato) + ').' : '.'); }
-    el.appendChild(h('button', { class: cls, title: txt, 'aria-label': txt, onclick: function () { dialogo(txt, longo, null, null, null); } },
+    el.appendChild(h('button', { class: cls, title: txt, 'aria-label': txt, onclick: function () { if (S.buscarVersao) S.buscarVersao(); dialogo(txt, longo + ' ' + textoVersoes() + '.', null, null, null); } },
       ic(icone, 'p'), h('span', { class: 'txt' }, txt), S.filaN ? h('i', { class: 'contador' }, S.filaN) : null));
   }
 
+  /* versão do app e do código da planilha: no rodapé e na nuvem; o responsável é avisado se a planilha ficou para trás */
+  var PLANILHA_NOVA = 10;
+  function textoVersoes() { return 'Aplicativo ' + VERSAO.slice(1) + (S.boot ? ' · Planilha ' + S.versaoServidor : ''); }
   function pintarFaixas() {
     var el = document.getElementById('faixas'); el.textContent = '';
+    var rod = document.getElementById('versoes'); if (rod) rod.textContent = textoVersoes();
     if (!S.boot) return;
+    if (admin() && S.versaoServidor < PLANILHA_NOVA) el.appendChild(h('div', { class: 'faixa' }, ic('alerta', 'p'),
+      h('div', { class: 'flex' }, h('b', null, 'A planilha ainda está com o código antigo (' + S.versaoServidor + '; o novo é ' + PLANILHA_NOVA + ')'),
+        h('div', null, 'No Apps Script, cole o código novo e salve. Depois: Implantar → Gerenciar implantações → lápis → Nova versão → Implantar.'))));
     if (!navigator.onLine && S.filaN) el.appendChild(h('div', { class: 'faixa' }, ic('nuvemOff', 'p'),
       h('div', { class: 'flex' }, 'Sem internet. ' + S.filaN + ' marcação(ões) guardada(s) neste celular — vão sozinhas quando o sinal voltar.')));
     if (S.erro && navigator.onLine && !S.sincronizando) el.appendChild(h('div', { class: 'faixa erro' }, ic('alerta', 'p'), h('div', { class: 'flex' }, S.erro)));
@@ -725,7 +732,7 @@
   /* lista com todas as fichas abertas: saiu da tela; fica só para os testes automáticos */
   window.__verLista = function () { navegar({ ficha: '*' }); };
   function aplicarNav(st) { var f = document.activeElement; if (f && f.blur && document.getElementById('principal').contains(f)) f.blur(); S.aba = st.aba; if (S.ficha !== (st.ficha || null)) S.energiaForm = null; S.ficha = st.ficha || null; if (S.visitaForm && String(S.ficha).indexOf('visitas@') !== 0) S.visitaForm = null; pintar(); window.scrollTo(0, 0);
-    var alvo = S.irPara && document.querySelector('.card.fixo .item[data-item="' + S.irPara + '"]'); S.irPara = null; if (alvo) alvo.scrollIntoView({ block: 'center' }); }
+    var alvo = S.irPara && document.querySelector('.card.fixo .item[data-item="' + S.irPara + '"]'); S.irPara = null; if (alvo) alvo.scrollIntoView({ block: 'center' }); if (S.trocarVersao) S.trocarVersao(); }
   function navegar(novo) {
     if (travadoPorMotivo()) return;
     novo = { nav: 1, aba: novo.aba || S.aba, ficha: novo.ficha === undefined ? S.ficha : novo.ficha };
@@ -2067,6 +2074,7 @@
       var tinha = !!navigator.serviceWorker.controller, versaoNova = false;
       navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(function (r) {
         if (!r) return;
+        S.buscarVersao = function () { r.update().catch(function () {}); };
         document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible') r.update().catch(function () {}); });
       }).catch(function () {});
       /* versão nova pronta no celular: recarrega só na tela inicial, sem nada aberto nem sendo digitado */
@@ -2074,6 +2082,7 @@
         if (!versaoNova || S.ficha || S.visitaForm || S.energiaForm || document.querySelector('#dialogo .dialogo') || /^(INPUT|TEXTAREA|SELECT)$/.test((document.activeElement || {}).tagName || '')) return;
         versaoNova = false; location.reload();
       };
+      S.trocarVersao = trocar;   // também ao voltar para a tela inicial
       navigator.serviceWorker.addEventListener('controllerchange', function () { if (tinha) { versaoNova = true; trocar(); } tinha = true; });
       document.addEventListener('visibilitychange', trocar);
       navigator.serviceWorker.addEventListener('message', async function (e) { if (e.data === 'atualizado') { await carregar(); pintar(); } });
