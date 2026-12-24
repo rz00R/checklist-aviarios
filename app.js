@@ -1,7 +1,7 @@
 /* Checklist dos Aviários — app do celular (Material Design 3) */
 (function () {
   'use strict';
-  var VERSAO = 'v105';   // igual ao <meta name="versao-pagina"> do index.html e ao CACHE do sw.js
+  var VERSAO = 'v106';   // igual ao <meta name="versao-pagina"> do index.html e ao CACHE do sw.js
   var DIAS = ['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom'];
   var SEMANAL_PADRAO = '2026-12-16';
   var S = {
@@ -899,7 +899,8 @@
       var p = k.split('|'); if (p[0].split(':')[0] !== u.id || !/^\d{4}-\d{2}-\d{2}$/.test(p[2])) return;
       if (!ini || p[2] < ini) ini = p[2];
     });
-    return ini;
+    var min = typeof INICIO_USO === 'string' ? INICIO_USO : '';   // marcações de teste de antes do começo não contam
+    return ini && ini < min ? min : ini;
   }
   function concluidoEm(u, d) {
     var a = val(u.id, 'assinatura', d, 'ok');
