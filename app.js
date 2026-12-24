@@ -1,7 +1,7 @@
 /* Checklist dos Aviários — app do celular (Material Design 3) */
 (function () {
   'use strict';
-  var VERSAO = 'v103';   // igual ao <meta name="versao-pagina"> do index.html e ao CACHE do sw.js
+  var VERSAO = 'v104';   // igual ao <meta name="versao-pagina"> do index.html e ao CACHE do sw.js
   var DIAS = ['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom'];
   var SEMANAL_PADRAO = '2026-12-16';
   var S = {
@@ -1076,6 +1076,10 @@
     var ultimo = feito ? vs.filter(Boolean).sort(function (a, b) { return (b.pend ? 1 : 0) - (a.pend ? 1 : 0) || b.t - a.t; })[0] : null;
     function chama(e) { var c = e.currentTarget.closest('.item').querySelector('.pavs'); c.classList.remove('chama'); void c.offsetWidth; c.classList.add('chama'); }
     function registrar(base) {
+      /* tinha respondido "não teve" e agora vai registrar: a tarefa (e o dia, se já estava concluído) volta a ficar em aberto até salvar */
+      if (naoTeve && !base) {
+        marcarVarios(alvos.map(function (a) { return { u: a.id, f: ficha, r: a.ref, i: x.id, v: '0' }; }).concat(reabreDia(u, D)));
+      }
       if (!ehVisita) { S.energiaForm = { u: u.id, d: D, i: base ? base.i : null, c: base ? base.c : '', v: base ? base.v : '', p: base ? base.p : '' }; pintar(); return; }
       S.visitaForm = novaVisita(u, D, base || {}); if (base) S.visitaForm.dOrig = D; S.visitaForm.volta = S.ficha;
       navegar({ ficha: 'visitas@' + D + '@' + u.id });
@@ -1108,9 +1112,10 @@
     var i = tipo === 'visitas' ? ITEM_VISITAS : ITEM_ENERGIA;
     return aviariosDe(u).filter(function (av) { var a = val(av.id, 'diaria', D, i); return editavel(av.id, 'diaria', D) && String(a ? a.v : '0') !== v; }).map(function (av) { return { u: av.id, f: 'diaria', r: D, i: i, v: v }; });
   }
+  function reabreDia(u, D) { var a = val(u.id, 'assinatura', D, 'ok'); return a && CL.marcado(a.v) && editavel(u.id, 'assinatura', D) ? [{ u: u.id, f: 'assinatura', r: D, i: 'ok', v: 0 }] : []; }
   function apagarRegistro(u, tipo, D, id) {
     var resta = (tipo === 'visitas' ? visitasDo(u.id, D) : energiaDo(u.id, D)).filter(function (r) { return r.i !== id; }).length;
-    marcarVarios([{ u: u.id, f: tipo, r: D, i: id, v: 0 }].concat(resta ? [] : marcasDaTarefa(u, tipo, D, '0')));
+    marcarVarios([{ u: u.id, f: tipo, r: D, i: id, v: 0 }].concat(resta ? [] : marcasDaTarefa(u, tipo, D, '0'), resta || !(S.versaoServidor >= 10) ? [] : reabreDia(u, D)));
   }
   /* faltas de energia registradas de um núcleo num dia: [{i, c: caiu, v: voltou, p: protocolo}] */
   function energiaDo(uid, D) {
