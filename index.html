@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" id="cor-tema" content="#F3F5F9">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self' https://script.google.com https://*.googleusercontent.com http://localhost:8787; manifest-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
-<meta name="versao-pagina" content="v110"><!-- tem que ser igual à VERSAO do app.js e ao CACHE do sw.js -->
+<meta name="versao-pagina" content="v113"><!-- tem que ser igual à VERSAO do app.js e ao CACHE do sw.js -->
 <script src="tema.js"></script>
 <title>Checklist Aviários</title>
 <link rel="manifest" href="manifest.webmanifest">
@@ -475,6 +475,19 @@ td.paviso { background: #fff; padding: 3px 6px; }
 .motivo > span { display: flex; align-items: center; gap: 4px; font-size: 12px; font-weight: 600; color: #C7303F; margin: 0 0 4px 2px; }
 .motivo > span .ic { width: 14px; height: 14px; color: #EF4F5F; }
 .motivo .campo { min-height: 44px; padding: 9px 12px; font-size: 15px; }
+.motivo .motivos { margin: 2px 0 8px; }
+.nao-precisa { display: flex; align-items: center; gap: 6px; margin-top: 8px; font-size: 13px; font-weight: 600; color: var(--primary); }
+.nao-precisa .ic { width: 16px; height: 16px; }
+.aviso-prazo { display: flex; gap: 12px; align-items: flex-start; width: 100%; margin: 0 0 10px; padding: 14px; border: 0; border-radius: 10px; background: var(--warn-c); color: var(--on-warn-c); text-align: left; font: inherit; font-size: 14px; cursor: pointer; }
+.aviso-prazo > .ic { flex: none; width: 24px; height: 24px; }
+.aviso-prazo > .ic.p { width: 18px; height: 18px; align-self: center; }
+.aviso-prazo .tx { flex: 1; min-width: 0; }
+.aviso-prazo .tt { display: block; font-size: 15px; font-weight: 500; line-height: 1.3; }
+.aviso-prazo.forte .tt { font-weight: 700; }
+.aviso-prazo small { display: block; margin: 2px 0 6px; font-size: 12px; opacity: .85; }
+.aviso-prazo .li { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; margin-top: 4px; padding-left: 12px; position: relative; line-height: 1.3; font-size: 13px; }
+.aviso-prazo .li:before { content: "•"; position: absolute; left: 0; }
+.aviso-prazo .sugere { display: block; margin-top: 8px; font-size: 13px; font-weight: 500; }
 .motivo.falta .campo { border-color: #EF4F5F; box-shadow: 0 0 0 1px #EF4F5F inset; }
 .item-campo > .motivo { margin: -4px 16px 12px 54px; }
 :root[data-tema="escuro"] .pav.nf { color: #FF8A95; }
@@ -545,8 +558,6 @@ td.paviso { background: #fff; padding: 3px 6px; }
 .visita.no-item { padding: 10px 0 2px; border-top: 0; gap: 10px; }
 .visita.no-item .tx b { font-size: 14.5px; }
 .form-visita.no-item { margin: 12px 0 4px; }
-.sem-veiculo { display: flex; align-items: center; gap: 6px; margin-top: 8px; font-size: 13px; color: var(--on-surface-v); }
-.sem-veiculo .ic { width: 16px; height: 16px; color: var(--primary); }
 .placa { text-transform: uppercase; }
 .placa::placeholder { text-transform: none; }
 .pavs.chama .pav { animation: chama .5s ease 2; }

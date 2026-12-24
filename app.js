@@ -1,7 +1,7 @@
 /* Checklist dos Aviários — app do celular (Material Design 3) */
 (function () {
   'use strict';
-  var VERSAO = 'v110';   // igual ao <meta name="versao-pagina"> do index.html e ao CACHE do sw.js
+  var VERSAO = 'v113';   // igual ao <meta name="versao-pagina"> do index.html e ao CACHE do sw.js
   var DIAS = ['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom'];
   var SEMANAL_PADRAO = '2026-12-16';
   var S = {
@@ -159,7 +159,34 @@
   function proxValor(seq, v) { var k = seq.indexOf(String(v)); return k < 0 ? '1' : seq[(k + 1) % seq.length]; }
   /* alguma tarefa (de qualquer ficha) aceita "não se aplica"? (coluna H da aba Itens) */
   function algumNa() { return ((S.boot && S.boot.itens) || []).some(function (x) { return x.tipo === 'check' && x.na !== false && !temOpcao(x.ficha, x.id); }); }
-  function motivoDe(alvo, ficha, x) { var m = val(alvo.id, ficha, alvo.ref, x.id + '#m'); return m ? String(m.v || '') : ''; }
+  /* Fichas de vários dias abaixo: a tarefa não feita tem duas opções prontas no motivo.
+     "Não precisa ser feito" (neste lote): fica como feita (✓) e finalizada, com o motivo guardado.
+     "Será feito amanhã": continua como não feita no dia e volta em aberto no dia seguinte; o dia vai junto do motivo:
+     "Será feito amanhã (24/12/26)". */
+  var FICHAS_ADIAR = ['vazio', 'preparacao', 'forno_fim'], NAO_PRECISA = 'Não precisa ser feito', AMANHA = 'Será feito amanhã';
+  function diaTela() { return S.dia || hoje(); }
+  function simples(t) { return String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z ]/g, '').replace(/\s+/g, ' ').trim(); }
+  function comoAdiar(ficha, t) { return FICHAS_ADIAR.indexOf(ficha) < 0 ? null : [NAO_PRECISA, AMANHA].filter(function (m) { return simples(m) === simples(t); })[0] || null; }
+  function lerAdiar(ficha, t) {
+    var m = /^(.+) \((\d\d)\/(\d\d)\/(\d\d)\)$/.exec(String(t || '')), txt = m && comoAdiar(ficha, m[1]);
+    return txt ? { txt: txt, dia: '20' + m[4] + '-' + m[3] + '-' + m[2] } : null;
+  }
+  /* adiamento da tarefa: null = não tem; vale = ainda vale para o dia da tela */
+  function adiamento(alvos, ficha, x) {
+    if (FICHAS_ADIAR.indexOf(ficha) < 0) return null;
+    var m = val(alvos[0].id, ficha, alvos[0].ref, x.id + '#m'), a = m && lerAdiar(ficha, m.v);
+    if (!a || !alvos.some(function (q) { var v = val(q.id, ficha, q.ref, x.id); return v && CL.naoFeito(v.v); })) return null;
+    a.vale = a.dia >= diaTela(); return a;
+  }
+  /* último dia para fazer uma tarefa de ficha de lote (sem contar as 24 h de tolerância); null = sem data ainda */
+  function ultimoDia(alvo, ficha) { var f = CL.prazoLote(S.boot.lotes, alvo.id, ficha, alvo.ref); return f ? CL.dateStr(f - CL.PRAZO_H * 3600e3 - 1) : null; }
+  function podeAdiar(alvos, ficha) {   // no último dia não dá mais para deixar para amanhã
+    return FICHAS_ADIAR.indexOf(ficha) >= 0 && alvos.every(function (a) { var f = ultimoDia(a, ficha); return !f || diaTela() < f; });
+  }
+  function motivoDe(alvo, ficha, x) {
+    var m = val(alvo.id, ficha, alvo.ref, x.id + '#m'), t = m ? String(m.v || '') : '', a = lerAdiar(ficha, t);
+    return a ? (a.dia >= diaTela() ? a.txt : '') : t;   // adiamento vencido: precisa responder de novo
+  }
   /* Situação de um item somando os aviários/fornos: ok = feito, na = não se aplica, nf = não feito, '' = em aberto.
      Não feito sem motivo escrito ainda conta como em aberto (semMotivo). */
   /* "Pessoas visitaram o aviário hoje?": marcada como feita, só vale com a visita registrada naquele aviário
@@ -184,6 +211,8 @@
     }
     if (!vs.every(function (v) { return CL.respondido(v); })) return { s: '', toque: toque };
     if (faltaVisita(alvos, ficha, x).length) return { s: '', toque: true, semVisita: true };
+    var ad = adiamento(alvos, ficha, x);
+    if (ad && !ad.vale) return { s: '', toque: true };                 // era para amanhã, e amanhã chegou: em aberto
     if (vs.some(function (v) { return CL.naoFeito(v); })) return { s: 'nf', toque: true, semMotivo: !motivoDe(alvos[0], ficha, x).trim() };
     return { s: vs.every(function (v) { return CL.naoSeAplica(v); }) && !nao ? 'na' : 'ok', toque: true };
   }
@@ -642,6 +671,7 @@
         us.map(function (x) { return h('option', { value: x.id, selected: x.id === u.id }, x.nome); })) : h('h2', { class: 'titulo-l' }, u.nome),
       modoAdmin && admin() ? h('label', { class: 'troca' }, h('input', { type: 'checkbox', checked: S.corrigir, onchange: function (e) { if (!e.target.checked && travadoPorMotivo()) { e.target.checked = true; return; } S.corrigir = e.target.checked; pintar(); } }), h('span', { class: 'switch' }), 'Corrigir') : null));
     wrap.appendChild(faixaDia(u, D, tf, tt, emAberto, soma.sm));
+    avisosPrazo(u, D, cards, grupos).forEach(function (a) { wrap.appendChild(a); });
     if (S.ficha === '*') {
       wrap.appendChild(h('div', { class: 'resumo' }, avs.map(function (av) { return blocoAviario(av, D); })));
       wrap.appendChild(h('div', { class: 'tit-fichas' }, h('span', null, D === hoje() ? 'Fichas de hoje' : 'Fichas de ' + CL.br(D).slice(0, 5)),
@@ -651,6 +681,33 @@
       wrap.appendChild(h('div', { class: 'blocos' }, cards.map(bloco)));
     }
     return wrap;
+  }
+
+  /* Aviso na tela inicial: tarefas ainda não feitas (em aberto, não feitas ou adiadas) das fichas de vários dias, quando faltam
+     2 dias, 1 dia ou nenhum para o último dia de fazer. Só no dia de hoje. */
+  function avisosPrazo(u, D, cards, grupos) {
+    if (D !== hoje()) return [];
+    var out = [];
+    FICHAS_ADIAR.forEach(function (ficha) {
+      var alvos = ficha === 'forno_fim' ? fornosAtivos(u, ficha, D) : grupos[ficha], card = cards.filter(function (c) { return c._m.ficha === ficha; })[0];
+      if (!card || !alvos || !alvos.length) return;
+      [0, 1, 2].forEach(function (resta) {
+        var al = alvos.filter(function (a) { var f = ultimoDia(a, ficha); return f && CL.diffDays(f, D) === resta; }); if (!al.length) return;
+        var tarefas = itensDa(ficha).filter(function (x) { return x.tipo === 'check' && !al.every(function (a) { var v = val(a.id, ficha, a.ref, x.id); return v && CL.marcado(v.v); }); });
+        if (!tarefas.length) return;
+        var uma = tarefas.length === 1, mostra = tarefas.slice(0, 4), nomes = al.map(function (a) { return a.nome; }).filter(Boolean);
+        out.push(h('button', { class: 'aviso-prazo' + (resta < 2 ? ' forte' : ''), type: 'button', onclick: function () { navegar({ ficha: card.dataset.id }); } },
+          ic('relogio'),
+          h('span', { class: 'tx' },
+            h(resta < 2 ? 'b' : 'span', { class: 'tt' }, resta === 2 ? 'Faltam 2 dias para encerrar o prazo' : resta === 1 ? 'O último dia para fazer é amanhã' : 'Hoje é o último dia para fazer'),
+            h('small', null, card._m.titulo + (nomes.length && nomes.length < aviariosDe(u).length ? ' · ' + nomes.join(', ') : '')),
+            mostra.map(function (x) { return h('span', { class: 'li' }, x.texto); }),
+            tarefas.length > 4 ? h('span', { class: 'li mais' }, 'e mais ' + (tarefas.length - 4)) : null,
+            resta ? h('span', { class: 'sugere' }, 'Talvez seja melhor fazer hoje.') : null),
+          ic('seta2', 'p')));
+      });
+    });
+    return out;
   }
 
   /* hora da última marcação feita numa ficha (para saber em que dia ela foi preenchida) */
@@ -1061,7 +1118,8 @@
     var nao = opcaoNao(ficha, x);
     if (nao && ehRegistro(x)) return itemRegistro(alvos, ficha, x, nao);
     var vs = alvos.map(function (a) { return val(a.id, ficha, a.ref, x.id); });
-    var sv = vs.map(function (v) { return v ? String(v.v) : ''; });
+    var ad = adiamento(alvos, ficha, x);                               // "será feito amanhã" de um dia anterior: volta em aberto
+    var sv = vs.map(function (v) { return !v || (ad && !ad.vale && CL.naoFeito(v.v)) ? '' : String(v.v); });
     var ok = sv.map(function (v) { return CL.marcado(v); });          // feito ou não se aplica
     var na = sv.map(function (v) { return CL.naoSeAplica(v); });
     var nf = sv.map(function (v) { return CL.naoFeito(v); });
@@ -1077,19 +1135,26 @@
     var seq = nao ? ['1', '3'] : proximaSeq(x);   // com opção própria, o toque não passa por "não se aplica"
     var iguais = tudoResp && sv.every(function (v) { return v === sv[0]; });
     var proximo = iguais ? proxValor(seq, sv[0]) : '1';
+    /* marcada de novo como não feita noutro dia: apaga a opção antiga, para pedir um motivo novo */
+    function limpaAdiar() {
+      var m = val(alvos[0].id, ficha, alvos[0].ref, x.id + '#m'), a = m && lerAdiar(ficha, m.v);
+      return m && ((a && a.dia < diaTela()) || comoAdiar(ficha, m.v) === NAO_PRECISA) ? [{ u: alvos[0].id, f: ficha, r: alvos[0].ref, i: x.id + '#m', v: '' }] : [];
+    }
     function alterna(lista, v) {
       lista = lista.filter(function (a) { return pd[alvos.indexOf(a)]; });
-      if (lista.length) { marcarVarios(lista.map(function (a) { return { u: a.id, f: ficha, r: a.ref, i: x.id, v: v }; })); conferirPend(alvos, ficha, x); }
+      if (lista.length) { marcarVarios(lista.map(function (a) { return { u: a.id, f: ficha, r: a.ref, i: x.id, v: v }; }).concat(v === '3' ? limpaAdiar() : [])); conferirPend(alvos, ficha, x); }
     }
     function tocaAviario(i) {
       if (nao && na.some(Boolean)) { alterna(alvos, '1'); return; }   // estava "não entrou veículo": entrou
       var mud = [{ a: alvos[i], v: CL.respondido(sv[i]) ? proxValor(seq, sv[i]) : '1' }];
       alvos.forEach(function (a, k) { if (k !== i && !CL.respondido(sv[k])) mud.push({ a: a, v: '1' }); });   // sem aviário em branco
       mud = mud.filter(function (m) { return pd[alvos.indexOf(m.a)]; });
-      if (mud.length) { marcarVarios(mud.map(function (m) { return { u: m.a.id, f: ficha, r: m.a.ref, i: x.id, v: m.v }; })); conferirPend(alvos, ficha, x); }
+      if (mud.length) { marcarVarios(mud.map(function (m) { return { u: m.a.id, f: ficha, r: m.a.ref, i: x.id, v: m.v }; }).concat(mud.some(function (m) { return m.v === '3'; }) ? limpaAdiar() : [])); conferirPend(alvos, ficha, x); }
     }
     var ultimo = vs.filter(function (v, i) { return v && (CL.respondido(sv[i]) || v.pend); }).sort(function (a, b) { return (b.pend ? 1 : 0) - (a.pend ? 1 : 0) || b.t - a.t; })[0];
     var temNf = todosNf || (tudoResp && algumNf);   // um aviário feito e o outro não feito: mostra o ✕ (os botões dizem qual)
+    if (ad && !ad.vale) ultimo = null;
+    var naoPrecisa = FICHAS_ADIAR.indexOf(ficha) >= 0 && todos && motivoDe(alvos[0], ficha, x) === NAO_PRECISA;
     var cls = temNf ? ' nf' : todosNa ? ' na' : todos ? ' on' : algumResp ? ' meio' : '';
     var icone = temNf ? 'fechar' : todosNa ? 'menos' : todos ? 'check' : 'menos';
     var rotulos = { '1': 'Marcar feito', '2': 'Não se aplica hoje', '3': 'Não feito' };
@@ -1105,9 +1170,10 @@
             title: nf[i] ? 'Não feito' : na[i] ? 'Não se aplica hoje' : '',
             onclick: function () { tocaAviario(i); } }, nf[i] ? ic('fechar') : ok[i] ? ic(na[i] ? 'proibido' : 'check') : null, a.nome || 'Feito');
         }), nao ? h('button', { class: 'pav' + (naoTeve ? ' on' : ''), type: 'button', disabled: !pode, 'aria-pressed': naoTeve ? 'true' : 'false', onclick: function () { if (!naoTeve) alterna(alvos, '2'); } }, naoTeve ? ic('check') : null, nao) : null) : null,
+        naoPrecisa ? h('div', { class: 'nao-precisa' }, ic('check', 'p'), NAO_PRECISA) : null,
         ultimo ? meta(ultimo, !!nao) : null,
         avisoVisita(alvos, ficha, x),
-        algumNf ? campoMotivo(alvos[0], ficha, x, pode) : null));
+        algumNf ? campoMotivo(alvos[0], ficha, x, pode, alvos) : null));
   }
   /* "Pessoas visitaram o aviário hoje?" e "Em falta de energia…": duas opções, uma resposta para o núcleo.
      "Não visitaram / Não faltou energia" já responde; "Registrar" só conta depois de salvar o registro. */
@@ -1148,24 +1214,21 @@
             pode && !F ? h('button', { class: 'btn icone', type: 'button', 'aria-label': 'Editar registro', onclick: function () { registrar(r); } }, ic('editar')) : null,
             pode && !F ? h('button', { class: 'btn icone', type: 'button', 'aria-label': 'Apagar registro', onclick: function () { dialogo('Apagar o registro?', tit + ' · ' + sub, null, 'Apagar', function () { apagarRegistro(u, tipo, D, r.i); }); } }, ic('lixeira')) : null);
         }),
-        ehVeic && regs.length && !F ? semVeiculo(u, regs) : null,
         F ? (ehVeic ? formVeiculo(u, F) : formEnergia(u, F)) : null,
         nf ? campoMotivo(alvos[0], ficha, x, pode) : null));
   }
   function unidadeDe(id) { var base = String(id).split(':')[0]; return (S.boot.unidades || []).filter(function (n) { return n.id === base; })[0]; }
-  /* marca a tarefa ligada ao registro nos dois aviários: '1' com registro, '0' (em aberto) quando o último é apagado.
-     Veículo: '1' só no aviário em que entrou; no outro, '2' (não entrou veículo) */
-  function marcasDaTarefa(u, tipo, D, v, avsReg) {
+  /* marca a tarefa ligada ao registro nos dois aviários: '1' com registro, '0' (em aberto) quando o último é apagado */
+  function marcasDaTarefa(u, tipo, D, v) {
     if (!(S.versaoServidor >= 10)) return [];
     var i = Object.keys(TIPO_REG).filter(function (k) { return TIPO_REG[k] === tipo; })[0];
-    return aviariosDe(u).map(function (av) { return { av: av, v: avsReg && av.nome && avsReg.indexOf(av.nome) < 0 ? '2' : v }; })
-      .filter(function (m) { var a = val(m.av.id, 'diaria', D, i); return editavel(m.av.id, 'diaria', D) && String(a ? a.v : '0') !== m.v; })
-      .map(function (m) { return { u: m.av.id, f: 'diaria', r: D, i: i, v: m.v }; });
+    return aviariosDe(u).filter(function (av) { var a = val(av.id, 'diaria', D, i); return editavel(av.id, 'diaria', D) && String(a ? a.v : '0') !== v; })
+      .map(function (av) { return { u: av.id, f: 'diaria', r: D, i: i, v: v }; });
   }
   function reabreDia(u, D) { var a = val(u.id, 'assinatura', D, 'ok'); return a && CL.marcado(a.v) && editavel(u.id, 'assinatura', D) ? [{ u: u.id, f: 'assinatura', r: D, i: 'ok', v: 0 }] : []; }
   function apagarRegistro(u, tipo, D, id) {
-    var outros = regsDo(tipo, u.id, D).filter(function (r) { return r.i !== id; }), resta = outros.length;
-    marcarVarios([{ u: u.id, f: tipo, r: D, i: id, v: 0 }].concat(resta ? (tipo === 'veiculos' ? marcasDaTarefa(u, tipo, D, '1', avsDosRegs(outros)) : []) : marcasDaTarefa(u, tipo, D, '0'), resta || !(S.versaoServidor >= 10) ? [] : reabreDia(u, D)));
+    var resta = regsDo(tipo, u.id, D).filter(function (r) { return r.i !== id; }).length;
+    marcarVarios([{ u: u.id, f: tipo, r: D, i: id, v: 0 }].concat(resta ? [] : marcasDaTarefa(u, tipo, D, '0'), resta || !(S.versaoServidor >= 10) ? [] : reabreDia(u, D)));
   }
   /* faltas de energia registradas de um núcleo num dia: [{i, c: caiu, v: voltou, p: protocolo}] */
   function energiaDo(uid, D) {
@@ -1214,12 +1277,6 @@
       return x ? { i: i, p: String(x.p || ''), m: String(x.m || ''), e: String(x.e || ''), s: String(x.s || ''), a: [].concat(x.a || []) } : null;
     }).filter(Boolean).sort(function (a, b) { return a.e < b.e ? -1 : 1; });
   }
-  function avsDosRegs(regs) { return regs.reduce(function (t, r) { return t.concat(r.a); }, []); }
-  /* aviário que não está em nenhum registro do dia: "Não entrou veículo no AV2" */
-  function semVeiculo(u, regs) {
-    var com = avsDosRegs(regs), sem = aviariosDe(u).map(function (av) { return av.nome; }).filter(function (n) { return n && com.indexOf(n) < 0; });
-    return sem.length ? h('div', { class: 'sem-veiculo' }, ic('check', 'p'), 'Não entrou veículo no ' + sem.join(' e no ')) : null;
-  }
   function formVeiculo(u, F) {
     var campo = function (rot, el) { return h('label', { class: 'campo-v' }, h('span', null, rot + ' *'), el); };
     var avs = aviariosDe(u).map(function (av) { return av.nome; }).filter(Boolean); if (!avs.length) avs = [u.nome];
@@ -1259,8 +1316,7 @@
     var id = F.i || 'v' + agoraCerta().toString(36) + Math.random().toString(36).slice(2, 6);
     if (F.i && F.tela !== F.d) apagarRegistro(u, 'veiculos', F.tela, F.i);   // mudou o dia: tira do dia antigo
     S.veiculoForm = null;
-    var cobre = avsDosRegs(veiculosDo(u.id, F.d).filter(function (r) { return r.i !== id; })).concat(F.a);
-    marcarVarios([{ u: u.id, f: 'veiculos', r: F.d, i: id, v: JSON.stringify({ p: placa, m: F.m.trim().slice(0, 120), e: F.e, s: F.s, a: F.a }) }].concat(marcasDaTarefa(u, 'veiculos', F.d, '1', cobre)));
+    marcarVarios([{ u: u.id, f: 'veiculos', r: F.d, i: id, v: JSON.stringify({ p: placa, m: F.m.trim().slice(0, 120), e: F.e, s: F.s, a: F.a }) }].concat(marcasDaTarefa(u, 'veiculos', F.d, '1')));
   }
   function avisoVisita(alvos, ficha, x) {
     var falta = faltaVisita(alvos, ficha, x); if (!falta.length) return null;
@@ -1277,14 +1333,29 @@
   }
 
   /* Motivo obrigatório quando a tarefa foi marcada como não feita */
-  function campoMotivo(alvo, ficha, x, pode) {
-    var atual = motivoDe(alvo, ficha, x), pend = lerPend();
+  function campoMotivo(alvo, ficha, x, pode, alvos) {
+    alvos = alvos || [alvo];
+    var atual = motivoDe(alvo, ficha, x), pend = lerPend(), opcoes = FICHAS_ADIAR.indexOf(ficha) < 0 ? [] : podeAdiar(alvos, ficha) ? [NAO_PRECISA, AMANHA] : [NAO_PRECISA];
+    var escolhido = atual && comoAdiar(ficha, atual);
     if (pend && pend.f === ficha && pend.i === x.id && pend.D === alvo.ref && (!gestor() || admin())) pode = true;   // nunca trava sem saída
-    return h('label', { class: 'motivo' + (atual.trim() ? '' : ' falta') },
+    function grava(v) {
+      var op = opcoes.length && comoAdiar(ficha, v), ch = { u: alvo.id, f: ficha, r: alvo.ref, i: x.id + '#m' };
+      if (op === NAO_PRECISA) {   // finaliza: vira feita em quem estava não feito, com o motivo guardado
+        ch.v = NAO_PRECISA;
+        marcarVarios(alvos.filter(function (a) { var q = val(a.id, ficha, a.ref, x.id); return !(q && CL.marcado(q.v)); }).map(function (a) { return { u: a.id, f: ficha, r: a.ref, i: x.id, v: '1' }; }).concat([ch]));
+      } else marcar(alvo.id, ficha, alvo.ref, x.id + '#m', op === AMANHA && podeAdiar(alvos, ficha) ? AMANHA + ' (' + CL.br(diaTela()) + ')' : v, true);
+      if (v) { var p = lerPend(); if (p && p.f === ficha && p.i === x.id && p.D === alvo.ref) gravarPend(null); }
+    }
+    /* com opções, fora do <label>: botão dentro dele roubaria o toque no texto */
+    return h(opcoes.length ? 'div' : 'label', { class: 'motivo' + (atual.trim() ? '' : ' falta') },
       h('span', null, ic('fechar', 'p'), 'Por que não foi feito? *'),
-      h('input', { type: 'text', class: 'campo', maxlength: 200, value: atual, disabled: !pode, placeholder: 'Escreva o motivo',
+      opcoes.length ? h('div', { class: 'pavs motivos' }, opcoes.map(function (m) {
+        return h('button', { class: 'pav' + (escolhido === m ? ' on' : ''), type: 'button', disabled: !pode, 'aria-pressed': escolhido === m ? 'true' : 'false',
+          onclick: function (e) { e.stopPropagation(); if (escolhido === m) return; grava(m); pintar(true); } }, escolhido === m ? ic('check') : null, m);
+      })) : null,
+      h('input', { type: 'text', class: 'campo', maxlength: 200, value: escolhido ? '' : atual, disabled: !pode, placeholder: escolhido ? 'Outro motivo' : opcoes.length ? 'Ou escreva outro motivo' : 'Escreva o motivo',
         onclick: function (e) { e.stopPropagation(); },
-        onchange: function (e) { var v = e.target.value.trim(); if (v !== atual.trim()) { atual = v; marcar(alvo.id, ficha, alvo.ref, x.id + '#m', v, true); if (v) { var p = lerPend(); if (p && p.f === ficha && p.i === x.id && p.D === alvo.ref) gravarPend(null); } } } }));
+        onchange: function (e) { var v = e.target.value.trim(); if (escolhido && !v) return; if (v !== atual.trim()) { atual = v; grava(v); if (comoAdiar(ficha, v)) pintar(true); } } }));
   }
 
   /* Fornos: 2 por aviário, só dos aviários em aquecimento no dia */
@@ -2003,8 +2074,6 @@
       var avs = avsAtivos(un, f, d).filter(function (av) { return noPeriodo(av.id, d, x); }); if (!avs.length) return '—';
       var vs = avs.map(function (av) { return est[CL.chave(av.id, f, d, x.id)]; });
       if (opcaoNao(f, x) && vs.every(function (v) { return v && CL.naoSeAplica(v.v); })) return 'Não';   // não entrou veículo / não visitaram / não faltou energia
-      if (ehRegistro(x) && x.id === ITEM_VEICULO && vs.some(function (v) { return v && CL.naoSeAplica(v.v); }) && vs.every(function (v) { return v && CL.marcado(v.v); }))
-        return vs.map(function (v, i) { return CL.naoSeAplica(v.v) ? '' : (avs[i].nome || '').replace(/\D/g, ''); }).filter(Boolean).join(' ');   // veículo só em um aviário
       return celulaVarios(vs, avs.map(function (av) { return (av.nome || '').replace(/\D/g, ''); }));
     }
     /* uma célula para vários aviários/fornos: ✓ todos feitos · N/A · X todos não feitos · senão "1 X2" (feito no 1, não feito no 2) */
