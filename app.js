@@ -1,14 +1,14 @@
 /* Checklist dos Aviários — app do celular (Material Design 3) */
 (function () {
   'use strict';
-  var VERSAO = 'v109';   // igual ao <meta name="versao-pagina"> do index.html e ao CACHE do sw.js
+  var VERSAO = 'v110';   // igual ao <meta name="versao-pagina"> do index.html e ao CACHE do sw.js
   var DIAS = ['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom'];
   var SEMANAL_PADRAO = '2026-12-16';
   var S = {
     cfg: null, boot: null, estado: {}, fila: {}, filaN: 0, recusados: [], ultimoContato: 0,
     dia: null, diaAuto: true, progDia: {}, busca: '', buscaAberta: false, diasServ: {}, hist: {}, histPedido: {}, lotesAbertos: {}, navAlvo: null, dlgAberto: false, ignorarPop: false, unidade: null, aba: 'painel', corrigir: false,
     sincronizando: false, erro: '', fechados: {}, abertos: {}, completos: {}, imp: { u: null, av: null, tipo: 'semana', data: null, lote: '', dados: null, carregando: false },
-    instalar: null, renderPendente: false, resumos: {}, resumoVisto: {}, visitaForm: null, energiaForm: null
+    instalar: null, renderPendente: false, resumos: {}, resumoVisto: {}, visitaForm: null, energiaForm: null, veiculoForm: null
   };
 
   /* ---------- ícones (Material Symbols, desenhados em SVG para funcionar sem internet) ---------- */
@@ -55,8 +55,10 @@
   var OPCOES = { 'racao|rac02': ['Pré Inicial (RAPI)', 'Inicial (RAI)', 'Crescimento 1 (RAC 1)', 'Crescimento 2 (RAC 2)', 'Final 5 Dias (RAF)'] };
   var OBRIGATORIOS_RACAO = ['racAV', 'rac02', 'rac03', 'rac04'];   // aviário, tipo de ração, NF e lacre
   var ICONE_FICHA = { diaria: 'dia', semanal: 'semana', alojamento: 'galinha', forno_inicio: 'fogo', forno: 'fogo', forno_fim: 'fogo', preparacao: 'ovo', apanha: 'caixas', vazio: 'lacrado', racao: 'caminhao', visitas: 'pessoas' };
-  /* tarefa da ficha diária ligada ao registro de visitas */
-  var ITEM_VISITAS = 'dia10', ITEM_ENERGIA = 'dia13';
+  /* tarefas da ficha diária ligadas a um registro (visita, falta de energia, veículo) */
+  var ITEM_VISITAS = 'dia10', ITEM_ENERGIA = 'dia13', ITEM_VEICULO = 'dia09';
+  var TIPO_REG = { dia10: 'visitas', dia13: 'energia', dia09: 'veiculos' };
+  function ehRegistro(x) { return x.id === ITEM_VISITAS || x.id === ITEM_ENERGIA || (x.id === ITEM_VEICULO && S.versaoServidor >= 11); }
   /* tarefas que podem não ter acontecido no dia: ganham uma opção própria (valor 2, conta como respondida, em azul) */
   var OPCAO_NAO = { dia09: 'Não entrou veículo', dia10: 'Não visitaram', dia13: 'Não faltou energia' };
   function opcaoNao(ficha, x) {
@@ -64,8 +66,9 @@
     return ficha === 'diaria' && S.versaoServidor >= 10 && OPCAO_NAO[x.id] || '';
   }
   function temOpcao(ficha, id) { return (ficha === 'diaria' && !!OPCAO_NAO[id]) || (ficha === 'apanha' && id === 'apa08'); }
-  /* visitas ou faltas de energia registradas no dia (a resposta é uma só para o núcleo) */
-  function registrosDaTarefa(alvos, x) { var u = String(alvos[0].id).split(':')[0], D = alvos[0].ref; return x.id === ITEM_VISITAS ? visitasDo(u, D) : x.id === ITEM_ENERGIA ? energiaDo(u, D) : []; }
+  function regsDo(tipo, uid, D) { return tipo === 'visitas' ? visitasDo(uid, D) : tipo === 'veiculos' ? veiculosDo(uid, D) : energiaDo(uid, D); }
+  /* visitas, veículos ou faltas de energia registradas no dia */
+  function registrosDaTarefa(alvos, x) { var u = String(alvos[0].id).split(':')[0], D = alvos[0].ref; return ehRegistro(x) ? regsDo(TIPO_REG[x.id], u, D) : []; }
 
   /* ---------- utilidades ---------- */
   function h(tag, at) {
@@ -173,10 +176,11 @@
     var vs = alvos.map(function (a) { var v = val(a.id, ficha, a.ref, x.id); return v ? String(v.v) : ''; });
     var toque = vs.some(function (v) { return v !== '' && v !== '0'; });
     var nao = opcaoNao(ficha, x);
-    /* visita e energia: vale com registro ou com "não teve"; só o ✓ sem registro continua em aberto */
-    if (nao && (x.id === ITEM_VISITAS || x.id === ITEM_ENERGIA)) {
+    /* visita, veículo e energia: vale com registro ou com "não teve"; só o ✓ sem registro continua em aberto
+       (no veículo, o ✓ sem registro é de antes do registro existir: continua valendo) */
+    if (nao && ehRegistro(x)) {
       if (registrosDaTarefa(alvos, x).length) return { s: 'ok', toque: true };
-      if (vs.some(function (v) { return v === '1'; })) return { s: '', toque: true };
+      if (x.id !== ITEM_VEICULO && vs.some(function (v) { return v === '1'; })) return { s: '', toque: true };
     }
     if (!vs.every(function (v) { return CL.respondido(v); })) return { s: '', toque: toque };
     if (faltaVisita(alvos, ficha, x).length) return { s: '', toque: true, semVisita: true };
@@ -442,7 +446,7 @@
   }
 
   /* versão do app e do código da planilha: no rodapé e na nuvem; o responsável é avisado se a planilha ficou para trás */
-  var PLANILHA_NOVA = 10;
+  var PLANILHA_NOVA = 11;
   function textoVersoes() { return 'Aplicativo ' + VERSAO.slice(1) + (S.boot ? ' · Planilha ' + S.versaoServidor : ''); }
   function pintarFaixas() {
     var el = document.getElementById('faixas'); el.textContent = '';
@@ -735,7 +739,7 @@
   function nivel(st) { var n = 0; if (gestor() && st.aba !== 'painel') n++; if (st.ficha && (!gestor() || st.aba === 'dia')) n++; return n; }
   /* lista com todas as fichas abertas: saiu da tela; fica só para os testes automáticos */
   window.__verLista = function () { navegar({ ficha: '*' }); };
-  function aplicarNav(st) { var f = document.activeElement; if (f && f.blur && document.getElementById('principal').contains(f)) f.blur(); S.aba = st.aba; if (S.ficha !== (st.ficha || null)) S.energiaForm = null; S.ficha = st.ficha || null; if (S.visitaForm && String(S.ficha).indexOf('visitas@') !== 0) S.visitaForm = null; pintar(); window.scrollTo(0, 0);
+  function aplicarNav(st) { var f = document.activeElement; if (f && f.blur && document.getElementById('principal').contains(f)) f.blur(); S.aba = st.aba; if (S.ficha !== (st.ficha || null)) { S.energiaForm = null; S.veiculoForm = null; } S.ficha = st.ficha || null; if (S.visitaForm && String(S.ficha).indexOf('visitas@') !== 0) S.visitaForm = null; pintar(); window.scrollTo(0, 0);
     var alvo = S.irPara && document.querySelector('.card.fixo .item[data-item="' + S.irPara + '"]'); S.irPara = null; if (alvo) alvo.scrollIntoView({ block: 'center' }); if (S.trocarVersao) S.trocarVersao(); }
   function navegar(novo) {
     if (travadoPorMotivo()) return;
@@ -1055,7 +1059,7 @@
   /* alvos: [{id, nome, ref}] — um por aviário ou por forno */
   function itemDuplo(alvos, ficha, x) {
     var nao = opcaoNao(ficha, x);
-    if (nao && (x.id === ITEM_VISITAS || x.id === ITEM_ENERGIA)) return itemRegistro(alvos, ficha, x, nao);
+    if (nao && ehRegistro(x)) return itemRegistro(alvos, ficha, x, nao);
     var vs = alvos.map(function (a) { return val(a.id, ficha, a.ref, x.id); });
     var sv = vs.map(function (v) { return v ? String(v.v) : ''; });
     var ok = sv.map(function (v) { return CL.marcado(v); });          // feito ou não se aplica
@@ -1108,11 +1112,12 @@
   /* "Pessoas visitaram o aviário hoje?" e "Em falta de energia…": duas opções, uma resposta para o núcleo.
      "Não visitaram / Não faltou energia" já responde; "Registrar" só conta depois de salvar o registro. */
   function itemRegistro(alvos, ficha, x, nao) {
-    var u = unidadeDe(alvos[0].id), D = alvos[0].ref, ehVisita = x.id === ITEM_VISITAS, tipo = ehVisita ? 'visitas' : 'energia';
+    var u = unidadeDe(alvos[0].id), D = alvos[0].ref, ehVisita = x.id === ITEM_VISITAS, ehVeic = x.id === ITEM_VEICULO, tipo = TIPO_REG[x.id];
     var vs = alvos.map(function (a) { return val(a.id, ficha, a.ref, x.id); }), sv = vs.map(function (v) { return v ? String(v.v) : ''; });
     var regs = registrosDaTarefa(alvos, x), pode = alvos.some(function (a) { return editavel(a.id, ficha, a.ref); }) && editavel(u.id, tipo, D);
     var naoTeve = !regs.length && sv.every(function (v) { return v === '2'; }), nf = !regs.length && sv.some(CL.naoFeito);
-    var F = !ehVisita && S.energiaForm && S.energiaForm.u === u.id && S.energiaForm.d === D ? S.energiaForm : null, feito = regs.length > 0 || naoTeve;
+    var Fq = ehVeic ? S.veiculoForm : ehVisita ? null : S.energiaForm, F = Fq && Fq.u === u.id && (Fq.tela || Fq.d) === D ? Fq : null;
+    var feito = regs.length > 0 || naoTeve || (ehVeic && !nf && sv.every(CL.marcado));   // veículo marcado antes de existir o registro continua valendo
     var ultimo = feito ? vs.filter(Boolean).sort(function (a, b) { return (b.pend ? 1 : 0) - (a.pend ? 1 : 0) || b.t - a.t; })[0] : null;
     function chama(e) { var c = e.currentTarget.closest('.item').querySelector('.pavs'); c.classList.remove('chama'); void c.offsetWidth; c.classList.add('chama'); }
     function registrar(base) {
@@ -1120,6 +1125,7 @@
       if (naoTeve && !base) {
         marcarVarios(alvos.map(function (a) { return { u: a.id, f: ficha, r: a.ref, i: x.id, v: '0' }; }).concat(reabreDia(u, D)));
       }
+      if (ehVeic) { S.veiculoForm = { u: u.id, tela: D, i: base ? base.i : null, d: D, p: base ? base.p : '', m: base ? base.m : '', e: base ? base.e : '', s: base ? base.s : '', a: base ? base.a.slice() : [] }; pintar(); return; }
       if (!ehVisita) { S.energiaForm = { u: u.id, d: D, i: base ? base.i : null, c: base ? base.c : '', v: base ? base.v : '', p: base ? base.p : '' }; pintar(); return; }
       S.visitaForm = novaVisita(u, D, base || {}); if (base) S.visitaForm.dOrig = D; S.visitaForm.volta = S.ficha;
       navegar({ ficha: 'visitas@' + D + '@' + u.id });
@@ -1131,31 +1137,35 @@
         h('div', { class: 'pavs' },
           h('button', { class: 'pav' + (naoTeve ? ' on' : ''), type: 'button', disabled: !pode, 'aria-pressed': naoTeve ? 'true' : 'false', onclick: function () {
             if (naoTeve) return;
-            if (regs.length) { dialogo(ehVisita ? 'Já tem visita registrada' : 'Já tem falta de energia registrada', 'Para marcar "' + nao + '", apague antes o registro que está logo abaixo.'); return; }
-            S.energiaForm = null; marcarVarios(alvos.map(function (a) { return { u: a.id, f: ficha, r: a.ref, i: x.id, v: '2' }; }));
+            if (regs.length) { dialogo(ehVisita ? 'Já tem visita registrada' : ehVeic ? 'Já tem veículo registrado' : 'Já tem falta de energia registrada', 'Para marcar "' + nao + '", apague antes o registro que está logo abaixo.'); return; }
+            S.energiaForm = null; S.veiculoForm = null; marcarVarios(alvos.map(function (a) { return { u: a.id, f: ficha, r: a.ref, i: x.id, v: '2' }; }));
           } }, naoTeve ? ic('check') : null, nao),
-          h('button', { class: 'pav' + (F && !F.i ? ' on' : ''), type: 'button', disabled: !pode, onclick: function () { registrar(null); } }, ic('mais'), regs.length ? 'Registrar outra' : ehVisita ? 'Registrar visita' : 'Registrar falta')),
+          h('button', { class: 'pav' + (F && !F.i ? ' on' : ''), type: 'button', disabled: !pode, onclick: function () { registrar(null); } }, ic('mais'), ehVeic ? (regs.length ? 'Registrar outro' : 'Registrar veículo') : regs.length ? 'Registrar outra' : ehVisita ? 'Registrar visita' : 'Registrar falta')),
         ultimo ? meta(ultimo, true) : null,
         regs.map(function (r) {
-          var tit = ehVisita ? r.n : 'Caiu ' + r.c + ' · voltou ' + r.v + (r.v < r.c ? ' (dia seguinte)' : ''), sub = ehVisita ? r.a.join(', ') + ' · ' + r.e + ' às ' + r.s : r.p ? 'Protocolo ' + r.p : 'Sem protocolo';
-          return h('div', { class: 'visita no-item' }, h('span', { class: 'circ-v' }, ic(ehVisita ? 'pessoas' : 'raio', 'p')), h('div', { class: 'tx' }, h('b', null, tit), h('small', null, sub)),
+          var tit = ehVisita ? r.n : ehVeic ? r.p : 'Caiu ' + r.c + ' · voltou ' + r.v + (r.v < r.c ? ' (dia seguinte)' : ''), sub = ehVisita || ehVeic ? (r.m ? r.m + ' · ' : '') + r.a.join(', ') + ' · ' + r.e + ' às ' + r.s : r.p ? 'Protocolo ' + r.p : 'Sem protocolo';
+          return h('div', { class: 'visita no-item' }, h('span', { class: 'circ-v' }, ic(ehVisita ? 'pessoas' : ehVeic ? 'caminhao' : 'raio', 'p')), h('div', { class: 'tx' }, h('b', null, tit), h('small', null, sub)),
             pode && !F ? h('button', { class: 'btn icone', type: 'button', 'aria-label': 'Editar registro', onclick: function () { registrar(r); } }, ic('editar')) : null,
             pode && !F ? h('button', { class: 'btn icone', type: 'button', 'aria-label': 'Apagar registro', onclick: function () { dialogo('Apagar o registro?', tit + ' · ' + sub, null, 'Apagar', function () { apagarRegistro(u, tipo, D, r.i); }); } }, ic('lixeira')) : null);
         }),
-        F ? formEnergia(u, F) : null,
+        ehVeic && regs.length && !F ? semVeiculo(u, regs) : null,
+        F ? (ehVeic ? formVeiculo(u, F) : formEnergia(u, F)) : null,
         nf ? campoMotivo(alvos[0], ficha, x, pode) : null));
   }
   function unidadeDe(id) { var base = String(id).split(':')[0]; return (S.boot.unidades || []).filter(function (n) { return n.id === base; })[0]; }
-  /* marca a tarefa ligada ao registro nos dois aviários: '1' com registro, '0' (em aberto) quando o último é apagado */
-  function marcasDaTarefa(u, tipo, D, v) {
+  /* marca a tarefa ligada ao registro nos dois aviários: '1' com registro, '0' (em aberto) quando o último é apagado.
+     Veículo: '1' só no aviário em que entrou; no outro, '2' (não entrou veículo) */
+  function marcasDaTarefa(u, tipo, D, v, avsReg) {
     if (!(S.versaoServidor >= 10)) return [];
-    var i = tipo === 'visitas' ? ITEM_VISITAS : ITEM_ENERGIA;
-    return aviariosDe(u).filter(function (av) { var a = val(av.id, 'diaria', D, i); return editavel(av.id, 'diaria', D) && String(a ? a.v : '0') !== v; }).map(function (av) { return { u: av.id, f: 'diaria', r: D, i: i, v: v }; });
+    var i = Object.keys(TIPO_REG).filter(function (k) { return TIPO_REG[k] === tipo; })[0];
+    return aviariosDe(u).map(function (av) { return { av: av, v: avsReg && av.nome && avsReg.indexOf(av.nome) < 0 ? '2' : v }; })
+      .filter(function (m) { var a = val(m.av.id, 'diaria', D, i); return editavel(m.av.id, 'diaria', D) && String(a ? a.v : '0') !== m.v; })
+      .map(function (m) { return { u: m.av.id, f: 'diaria', r: D, i: i, v: m.v }; });
   }
   function reabreDia(u, D) { var a = val(u.id, 'assinatura', D, 'ok'); return a && CL.marcado(a.v) && editavel(u.id, 'assinatura', D) ? [{ u: u.id, f: 'assinatura', r: D, i: 'ok', v: 0 }] : []; }
   function apagarRegistro(u, tipo, D, id) {
-    var resta = (tipo === 'visitas' ? visitasDo(u.id, D) : energiaDo(u.id, D)).filter(function (r) { return r.i !== id; }).length;
-    marcarVarios([{ u: u.id, f: tipo, r: D, i: id, v: 0 }].concat(resta ? [] : marcasDaTarefa(u, tipo, D, '0'), resta || !(S.versaoServidor >= 10) ? [] : reabreDia(u, D)));
+    var outros = regsDo(tipo, u.id, D).filter(function (r) { return r.i !== id; }), resta = outros.length;
+    marcarVarios([{ u: u.id, f: tipo, r: D, i: id, v: 0 }].concat(resta ? (tipo === 'veiculos' ? marcasDaTarefa(u, tipo, D, '1', avsDosRegs(outros)) : []) : marcasDaTarefa(u, tipo, D, '0'), resta || !(S.versaoServidor >= 10) ? [] : reabreDia(u, D)));
   }
   /* faltas de energia registradas de um núcleo num dia: [{i, c: caiu, v: voltou, p: protocolo}] */
   function energiaDo(uid, D) {
@@ -1192,6 +1202,65 @@
     var id = F.i || 'v' + agoraCerta().toString(36) + Math.random().toString(36).slice(2, 6);
     S.energiaForm = null;
     marcarVarios([{ u: u.id, f: 'energia', r: F.d, i: id, v: JSON.stringify({ c: F.c, v: F.v, p: F.p.trim().slice(0, 40) }) }].concat(marcasDaTarefa(u, 'energia', F.d, '1')));
+  }
+  /* ---------- veículos que entraram ---------- */
+  /* registrados de um núcleo num dia: [{i, p: placa, e, s, a: [aviários]}] */
+  function veiculosDo(uid, D) {
+    var pre = uid + '|veiculos|' + D + '|', ids = {};
+    [S.hist, S.estado, S.fila].forEach(function (o) { Object.keys(o).forEach(function (k) { if (k.indexOf(pre) === 0) ids[k.slice(pre.length)] = 1; }); });
+    return Object.keys(ids).map(function (i) {
+      var v = val(uid, 'veiculos', D, i), x = null;
+      try { x = v && v.v && v.v !== '0' ? JSON.parse(v.v) : null; } catch (e) { x = null; }
+      return x ? { i: i, p: String(x.p || ''), m: String(x.m || ''), e: String(x.e || ''), s: String(x.s || ''), a: [].concat(x.a || []) } : null;
+    }).filter(Boolean).sort(function (a, b) { return a.e < b.e ? -1 : 1; });
+  }
+  function avsDosRegs(regs) { return regs.reduce(function (t, r) { return t.concat(r.a); }, []); }
+  /* aviário que não está em nenhum registro do dia: "Não entrou veículo no AV2" */
+  function semVeiculo(u, regs) {
+    var com = avsDosRegs(regs), sem = aviariosDe(u).map(function (av) { return av.nome; }).filter(function (n) { return n && com.indexOf(n) < 0; });
+    return sem.length ? h('div', { class: 'sem-veiculo' }, ic('check', 'p'), 'Não entrou veículo no ' + sem.join(' e no ')) : null;
+  }
+  function formVeiculo(u, F) {
+    var campo = function (rot, el) { return h('label', { class: 'campo-v' }, h('span', null, rot + ' *'), el); };
+    var avs = aviariosDe(u).map(function (av) { return av.nome; }).filter(Boolean); if (!avs.length) avs = [u.nome];
+    return h('div', { class: 'form-visita no-item' },
+      h('b', { class: 'tit-form' }, F.i ? 'Editar veículo' : 'Novo veículo'),
+      campo('Placa do veículo', h('input', { class: 'campo placa', type: 'text', maxlength: 10, value: F.p, placeholder: 'ABC1D23', autocapitalize: 'characters', autocomplete: 'off', oninput: function (e) { F.p = e.target.value; } })),
+      campo('Motivo da visita', h('input', { class: 'campo', type: 'text', maxlength: 120, value: F.m, placeholder: 'Escreva o motivo', oninput: function (e) { F.m = e.target.value; } })),
+      campo('Dia', h('input', { class: 'campo', type: 'date', value: F.d, max: hoje(), min: CL.addDays(hoje(), -1), onchange: function (e) { F.d = e.target.value; } })),
+      h('div', { class: 'duas' },
+        campo('Entrada', h('input', { class: 'campo', type: 'time', value: F.e, oninput: function (e) { F.e = e.target.value; } })),
+        campo('Saída', h('input', { class: 'campo', type: 'time', value: F.s, oninput: function (e) { F.s = e.target.value; } }))),
+      h('div', { class: 'campo-v' }, h('span', null, 'Aviário visitado *'),
+        h('div', { class: 'pavs' }, avs.map(function (nome) {
+          var on = F.a.indexOf(nome) >= 0;
+          return h('button', { class: 'pav' + (on ? ' on' : ''), type: 'button', 'aria-pressed': on ? 'true' : 'false', onclick: function () {
+            var k = F.a.indexOf(nome); if (k >= 0) F.a.splice(k, 1); else F.a.push(nome);
+            F.a.sort(); pintar(true);
+          } }, on ? ic('check') : null, nome);
+        }))),
+      h('div', { class: 'acoes' },
+        h('button', { class: 'btn texto', type: 'button', onclick: function () { S.veiculoForm = null; pintar(true); } }, 'Cancelar'),
+        h('button', { class: 'btn', type: 'button', onclick: function () { salvarVeiculo(u, F); } }, ic('check'), 'Salvar veículo')));
+  }
+  function salvarVeiculo(u, F) {
+    var falta = [], placa = F.p.trim().toUpperCase().slice(0, 10);
+    if (!placa) falta.push('placa');
+    if (!F.m.trim()) falta.push('motivo da visita');
+    if (!F.d) falta.push('dia');
+    if (!F.e) falta.push('horário de entrada');
+    if (!F.s) falta.push('horário de saída');
+    if (!F.a.length) falta.push('aviário visitado');
+    if (falta.length) { dialogo('Falta preencher', 'Para registrar o veículo, preencha: ' + falta.join(', ') + '.'); return; }
+    if (F.d > hoje()) { dialogo('Dia inválido', 'A entrada não pode ser num dia que ainda não chegou.'); return; }
+    if (F.d === hoje() && F.e > horaAgora()) { dialogo('Horário inválido', 'O horário de entrada ainda não chegou.'); return; }
+    if (F.s < F.e) { dialogo('Horário inválido', 'A saída não pode ser antes da entrada.'); return; }
+    if (!editavel(u.id, 'veiculos', F.d)) { dialogo('Fora do prazo', 'O prazo deste dia já terminou.'); return; }
+    var id = F.i || 'v' + agoraCerta().toString(36) + Math.random().toString(36).slice(2, 6);
+    if (F.i && F.tela !== F.d) apagarRegistro(u, 'veiculos', F.tela, F.i);   // mudou o dia: tira do dia antigo
+    S.veiculoForm = null;
+    var cobre = avsDosRegs(veiculosDo(u.id, F.d).filter(function (r) { return r.i !== id; })).concat(F.a);
+    marcarVarios([{ u: u.id, f: 'veiculos', r: F.d, i: id, v: JSON.stringify({ p: placa, m: F.m.trim().slice(0, 120), e: F.e, s: F.s, a: F.a }) }].concat(marcasDaTarefa(u, 'veiculos', F.d, '1', cobre)));
   }
   function avisoVisita(alvos, ficha, x) {
     var falta = faltaVisita(alvos, ficha, x); if (!falta.length) return null;
@@ -1423,16 +1492,17 @@
     return Object.keys(ids).map(function (i) {
       var v = val(uid, 'visitas', D, i), x = null;
       try { x = v && v.v && v.v !== '0' ? JSON.parse(v.v) : null; } catch (e) { x = null; }
-      return x ? { i: i, n: String(x.n || ''), e: String(x.e || ''), s: String(x.s || ''), a: [].concat(x.a || []), t: v.t, pend: v.pend, por: v.por } : null;
+      return x ? { i: i, n: String(x.n || ''), m: String(x.m || ''), e: String(x.e || ''), s: String(x.s || ''), a: [].concat(x.a || []), t: v.t, pend: v.pend, por: v.por } : null;
     }).filter(Boolean).sort(function (a, b) { return a.e < b.e ? -1 : a.e > b.e ? 1 : a.t - b.t; });
   }
   function novaVisita(u, D, base) {
     base = base || {};
-    return { u: u.id, i: base.i || null, d: D, n: base.n || '', e: base.e || '', s: base.s || '', a: (base.a || []).slice() };
+    return { u: u.id, i: base.i || null, d: D, n: base.n || '', m: base.m || '', e: base.e || '', s: base.s || '', a: (base.a || []).slice() };
   }
   function salvarVisita(u, F) {
     var falta = [];
     if (!F.n.trim()) falta.push('nome');
+    if (!F.m.trim()) falta.push('motivo da visita');
     if (!F.d) falta.push('dia');
     if (!F.e) falta.push('horário de entrada');
     if (!F.s) falta.push('horário de saída');
@@ -1443,7 +1513,7 @@
     if (F.s < F.e) { dialogo('Horário inválido', 'A saída não pode ser antes da entrada.'); return; }
     if (!editavel(u.id, 'visitas', F.d)) { dialogo('Fora do prazo', 'Só dá para registrar visitas de hoje ou de ontem (até 24 h depois do dia).'); return; }
     var id = F.i || 'v' + agoraCerta().toString(36) + Math.random().toString(36).slice(2, 6);
-    var valor = JSON.stringify({ n: F.n.trim().slice(0, 120), e: F.e, s: F.s, a: F.a });
+    var valor = JSON.stringify({ n: F.n.trim().slice(0, 120), m: F.m.trim().slice(0, 120), e: F.e, s: F.s, a: F.a });
     if (F.i && F.dOrig && F.dOrig !== F.d) apagarRegistro(u, 'visitas', F.dOrig, F.i);   // mudou o dia: tira do dia antigo
     S.visitaForm = null;
     marcarVarios([{ u: u.id, f: 'visitas', r: F.d, i: id, v: valor }].concat(marcasDaTarefa(u, 'visitas', F.d, '1')));
@@ -1458,7 +1528,7 @@
     lista.forEach(function (x) {
       corpo.push(h('div', { class: 'visita' },
         h('span', { class: 'circ-v' }, ic('pessoas', 'p')),
-        h('div', { class: 'tx' }, h('b', null, x.n), h('small', null, x.a.join(', ') + ' · ' + x.e + ' às ' + x.s + (x.pend ? ' · aguardando envio' : ''))),
+        h('div', { class: 'tx' }, h('b', null, x.n), h('small', null, (x.m ? x.m + ' · ' : '') + x.a.join(', ') + ' · ' + x.e + ' às ' + x.s + (x.pend ? ' · aguardando envio' : ''))),
         pode && !F ? h('button', { class: 'btn icone', type: 'button', 'aria-label': 'Editar visita', onclick: function () { S.visitaForm = novaVisita(u, D, x); S.visitaForm.dOrig = D; pintar(); } }, ic('editar')) : null,
         pode && !F ? h('button', { class: 'btn icone', type: 'button', 'aria-label': 'Apagar visita', onclick: function () {
           dialogo('Apagar a visita?', x.n + ' · ' + x.e + ' às ' + x.s, null, 'Apagar', function () { apagarRegistro(u, 'visitas', D, x.i); });
@@ -1469,6 +1539,7 @@
       corpo.push(h('div', { class: 'form-visita' },
         h('b', { class: 'tit-form' }, F.i ? 'Editar visita' : 'Nova visita'),
         campo('Nome do visitante', h('input', { class: 'campo', type: 'text', maxlength: 120, value: F.n, placeholder: 'Nome completo', oninput: function (e) { F.n = e.target.value; } })),
+        campo('Motivo da visita', h('input', { class: 'campo', type: 'text', maxlength: 120, value: F.m, placeholder: 'Escreva o motivo', oninput: function (e) { F.m = e.target.value; } })),
         campo('Dia', h('input', { class: 'campo', type: 'date', value: F.d, max: hoje(), min: CL.addDays(hoje(), -1), onchange: function (e) { F.d = e.target.value; } })),
         h('div', { class: 'duas' },
           campo('Entrada', h('input', { class: 'campo', type: 'time', value: F.e, onchange: function (e) { F.e = e.target.value; } })),
@@ -1838,8 +1909,20 @@
           if (x) vs.push(x);
         });
         vs.sort(function (a, b) { return String(a.e) < String(b.e) ? -1 : 1; }).forEach(function (x) {
-          linhas.push(h('div', null, h('b', null, DIAS[k] + ' ' + CL.br(d).slice(0, 5) + ': '), 'Visita — ' + x.n + ' · ' + [].concat(x.a || []).join(', ') + ' · ' + x.e + ' às ' + x.s));
+          linhas.push(h('div', null, h('b', null, DIAS[k] + ' ' + CL.br(d).slice(0, 5) + ': '), 'Visita — ' + x.n + ' · ' + (x.m ? x.m + ' · ' : '') + [].concat(x.a || []).join(', ') + ' · ' + x.e + ' às ' + x.s));
         });
+      });
+      return linhas;
+    }
+    /* veículos registrados na semana, no mesmo quadro */
+    function linhasVeiculos(ds) {
+      var linhas = [];
+      ds.forEach(function (d, k) {
+        var pre = u + '|veiculos|' + d + '|';
+        Object.keys(est).filter(function (key) { return key.indexOf(pre) === 0 && est[key].v && est[key].v !== '0'; }).map(function (key) { try { return JSON.parse(est[key].v); } catch (e) { return null; } })
+          .filter(Boolean).sort(function (a, b) { return a.e < b.e ? -1 : 1; }).forEach(function (x) {
+            linhas.push(h('div', null, h('b', null, DIAS[k] + ' ' + CL.br(d).slice(0, 5) + ': '), 'Veículo — ' + x.p + ' · ' + (x.m ? x.m + ' · ' : '') + [].concat(x.a || []).join(', ') + ' · ' + x.e + ' às ' + x.s));
+          });
       });
       return linhas;
     }
@@ -1920,6 +2003,8 @@
       var avs = avsAtivos(un, f, d).filter(function (av) { return noPeriodo(av.id, d, x); }); if (!avs.length) return '—';
       var vs = avs.map(function (av) { return est[CL.chave(av.id, f, d, x.id)]; });
       if (opcaoNao(f, x) && vs.every(function (v) { return v && CL.naoSeAplica(v.v); })) return 'Não';   // não entrou veículo / não visitaram / não faltou energia
+      if (ehRegistro(x) && x.id === ITEM_VEICULO && vs.some(function (v) { return v && CL.naoSeAplica(v.v); }) && vs.every(function (v) { return v && CL.marcado(v.v); }))
+        return vs.map(function (v, i) { return CL.naoSeAplica(v.v) ? '' : (avs[i].nome || '').replace(/\D/g, ''); }).filter(Boolean).join(' ');   // veículo só em um aviário
       return celulaVarios(vs, avs.map(function (av) { return (av.nome || '').replace(/\D/g, ''); }));
     }
     /* uma célula para vários aviários/fornos: ✓ todos feitos · N/A · X todos não feitos · senão "1 X2" (feito no 1, não feito no 2) */
@@ -1944,7 +2029,7 @@
         textos('diaria', ds, ds.map(function (d, i) { return DIAS[i] + ' ' + CL.br(d).slice(0, 5); }), 'OCORRÊNCIAS, NÃO CONFORMIDADES E VISITAS DA SEMANA', 3,
           naoFeitos('diaria', ds, ds.map(function (d, i) { return DIAS[i] + ' ' + CL.br(d).slice(0, 5); }), function (d) { return avsAtivos(un, 'diaria', d).map(function (av) { return av.id; }); })
             .concat(naoFeitos('alojamento', ds, ds.map(function (d, i) { return DIAS[i] + ' ' + CL.br(d).slice(0, 5); }), function (d) { return avsAtivos(un, 'alojamento', d).map(function (av) { return av.id; }); }, ' (alojamento)'))
-            .concat(linhasVisitas(ds), linhasEnergia(ds))),
+            .concat(linhasVisitas(ds), linhasVeiculos(ds), linhasEnergia(ds))),
         assin(Array.from(new Set(concl.join(', ').split(', '))).filter(Boolean).join(', '), conferente(ds.map(function (d) { return 'diaria@' + d; })))));
       var colsA = ds.map(function (d) { return avsAtivos(un, 'alojamento', d).length ? d : null; });
       if (colsA.some(Boolean)) out.push(h('section', { class: 'pfolha' }, cab('FICHA DIÁRIA — MARCAR TODO DIA DURANTE O ALOJAMENTO', legenda, Object.keys(lotesSem).join(' e '), periodo, ['alojamento']),
@@ -2112,7 +2197,7 @@
       }).catch(function () {});
       /* versão nova pronta no celular: recarrega só na tela inicial, sem nada aberto nem sendo digitado */
       var trocar = function () {
-        if (!versaoNova || S.ficha || S.visitaForm || S.energiaForm || document.querySelector('#dialogo .dialogo') || /^(INPUT|TEXTAREA|SELECT)$/.test((document.activeElement || {}).tagName || '')) return;
+        if (!versaoNova || S.ficha || S.visitaForm || S.energiaForm || S.veiculoForm || document.querySelector('#dialogo .dialogo') || /^(INPUT|TEXTAREA|SELECT)$/.test((document.activeElement || {}).tagName || '')) return;
         versaoNova = false; location.reload();
       };
       S.trocarVersao = trocar;   // também ao voltar para a tela inicial

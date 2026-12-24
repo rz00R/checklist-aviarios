@@ -28,6 +28,7 @@ var CL = (function () {
     racao:        { nome: 'Recebimento de ração', per: 'entrega', ordem: 10 },
     visitas:      { nome: 'Visitas', per: 'dia', ordem: 11 },
     energia:      { nome: 'Falta de energia', per: 'dia', ordem: 12 },
+    veiculos:     { nome: 'Veículos', per: 'dia', ordem: 13 },
     assinatura:   { nome: 'Dia concluído', per: 'dia', ordem: 98 },
     conferido:    { nome: 'Conferido pelo responsável', per: 'livre', ordem: 99 }
   };
@@ -104,7 +105,7 @@ var CL = (function () {
     if (!FICHAS[op.f]) return { status: 'recusado', motivo: 'Ficha desconhecida', t: t };
     if (ctx.admin) return { status: 'correcao', motivo: '', t: t };
     if (op.f === 'conferido') return { status: 'recusado', motivo: 'Só o responsável confere', t: t };
-    if (op.f === 'visitas' || op.f === 'energia') { if (!/^v[0-9a-z]{4,24}$/.test(String(op.i)) || String(op.v).length > 600) return { status: 'recusado', motivo: 'Registro inválido', t: t }; }
+    if (op.f === 'visitas' || op.f === 'energia' || op.f === 'veiculos') { if (!/^v[0-9a-z]{4,24}$/.test(String(op.i)) || String(op.v).length > 600) return { status: 'recusado', motivo: 'Registro inválido', t: t }; }
     else if (op.f !== 'assinatura' && !(String(op.i) === '#dia' && FICHAS[op.f].per === 'lote') && !ctx.itemExiste(op.f, String(op.i).replace(/#m$/, ''))) return { status: 'recusado', motivo: 'Item desconhecido', t: t };   // #dia = dia na tela quando a ficha de lote foi marcada
     var j = janela(ctx, op.u, op.f, op.r);
     if (t < j.ini) return { status: 'recusado', motivo: 'Período ainda não começou', t: t };

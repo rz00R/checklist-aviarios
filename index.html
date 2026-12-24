@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" id="cor-tema" content="#F3F5F9">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self' https://script.google.com https://*.googleusercontent.com http://localhost:8787; manifest-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
-<meta name="versao-pagina" content="v109"><!-- tem que ser igual à VERSAO do app.js e ao CACHE do sw.js -->
+<meta name="versao-pagina" content="v110"><!-- tem que ser igual à VERSAO do app.js e ao CACHE do sw.js -->
 <script src="tema.js"></script>
 <title>Checklist Aviários</title>
 <link rel="manifest" href="manifest.webmanifest">
@@ -545,6 +545,10 @@ td.paviso { background: #fff; padding: 3px 6px; }
 .visita.no-item { padding: 10px 0 2px; border-top: 0; gap: 10px; }
 .visita.no-item .tx b { font-size: 14.5px; }
 .form-visita.no-item { margin: 12px 0 4px; }
+.sem-veiculo { display: flex; align-items: center; gap: 6px; margin-top: 8px; font-size: 13px; color: var(--on-surface-v); }
+.sem-veiculo .ic { width: 16px; height: 16px; color: var(--primary); }
+.placa { text-transform: uppercase; }
+.placa::placeholder { text-transform: none; }
 .pavs.chama .pav { animation: chama .5s ease 2; }
 @keyframes chama { 50% { border-color: var(--primary); box-shadow: 0 0 0 3px rgba(20,136,255,.28); } }
 /* visita e energia: as duas opções cabem lado a lado também em celular estreito, com ou sem o ✓ */
