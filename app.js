@@ -1,7 +1,7 @@
 /* Checklist dos Aviários — app do celular (Material Design 3) */
 (function () {
   'use strict';
-  var VERSAO = 'v106';   // igual ao <meta name="versao-pagina"> do index.html e ao CACHE do sw.js
+  var VERSAO = 'v107';   // igual ao <meta name="versao-pagina"> do index.html e ao CACHE do sw.js
   var DIAS = ['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom'];
   var SEMANAL_PADRAO = '2026-12-16';
   var S = {
@@ -758,10 +758,38 @@
   /* Faixa azul: andamento do dia e botão de concluir */
   function podeConcluir(u, D) { return (gestor() ? admin() && S.corrigir : true) && editavel(u.id, 'assinatura', D); }
 
+  /* Quem fez o dia: os granjeiros que marcaram alguma tarefa nele e a hora da última marcação deles; e a última alteração do
+     responsável (correção). Fichas de lote, semanais e entregas entram pelo dia em que foram marcadas. "Conferido" não conta. */
+  function quemFezDia(fontes, uid, D) {
+    var nomes = {}, r = { nomes: [], t: 0, mod: null }, vistos = {};
+    fontes.forEach(function (o, k) {
+      Object.keys(o).forEach(function (ch) {
+        if (vistos[ch]) return;
+        var p = ch.split('|'); if (p[0].split(':')[0] !== uid || p[1] === 'conferido') return;
+        var v = o[ch], doDia = p[1] !== 'semanal' && /^\d{4}-\d{2}-\d{2}$/.test(p[2]) ? p[2] === D : CL.dateStr(v.t) === D;
+        if (!doDia) return;
+        vistos[ch] = 1;
+        var fila = v.id !== undefined, por = primeiroNome(fila ? S.boot.nome : v.por); if (!por) return;
+        if (fila ? admin() : v.s === 'correcao') { if (!r.mod || v.t > r.mod.t) r.mod = { por: por, t: v.t }; return; }
+        if (String(v.v) === '0' || String(v.v) === '' || p[1] === 'assinatura') return;
+        nomes[por] = 1; if (v.t > r.t) r.t = v.t;
+      });
+    });
+    r.nomes = Object.keys(nomes).sort(function (a, b) { return a.localeCompare(b, 'pt-BR'); });
+    return r;
+  }
+  function juntaNomes(l) { return l.length < 2 ? l.join('') : l.slice(0, -1).join(', ') + ' e ' + l[l.length - 1]; }
+  function quando(t, D) { var d = CL.dateStr(t); return (d === D ? '' : ' em ' + CL.br(d).slice(0, 5)) + ' às ' + hora(t); }
+
   function faixaDia(u, D, tf, tt, emAberto, semMotivo) {
-    var v = val(u.id, 'assinatura', D, 'ok'), feito = v && CL.marcado(v.v), pode = podeConcluir(u, D), acao = null, tit;
+    var v = val(u.id, 'assinatura', D, 'ok'), feito = v && CL.marcado(v.v), pode = podeConcluir(u, D), acao = null, tit, modif = null;
     if (feito) {
-      tit = v.pend ? 'Concluído · aguardando envio' : 'Dia concluído' + (gestor() && v.por ? ' por ' + primeiroNome(v.por) : '') + ' às ' + hora(v.t);
+      var q = quemFezDia([S.fila, S.estado, S.hist], u.id, D), doResp = v.pend ? admin() : v.s === 'correcao';
+      if (v.pend && !doResp) tit = 'Concluído · aguardando envio';
+      else if (q.nomes.length) {
+        tit = 'Dia concluído por ' + juntaNomes(q.nomes) + quando(doResp ? q.t : v.t, D);
+        if (q.mod) modif = 'Modificado por ' + q.mod.por + quando(q.mod.t, D);
+      } else tit = 'Dia concluído' + (v.por ? ' por ' + primeiroNome(v.por) : '') + quando(v.t, D);
       if (pode) acao = h('button', { class: 'acao', onclick: function () {
         dialogo('Desfazer a conclusão?', 'O dia ' + CL.br(D) + ' volta a ficar em aberto.', null, 'Desfazer', function () { marcar(u.id, 'assinatura', D, 'ok', 0); });
       } }, 'Desfazer');
@@ -787,7 +815,7 @@
       } }, 'Concluir', ic('seta2', 'p'));
     }
     return h('div', { class: 'faixa-dia' + (feito ? ' feito' : ''), 'data-conta': tf + ' de ' + tt },
-      h('div', { class: 'tx' }, h('small', null, ic(feito ? 'feitoTudo' : 'relogio', 'p'), (D === hoje() ? 'Hoje' : CL.br(D).slice(0, 5)) + ' • ' + (tt ? Math.floor(100 * tf / tt) : 0) + '% concluído'), h('b', null, tit)), acao,
+      h('div', { class: 'tx' }, h('small', null, ic(feito ? 'feitoTudo' : 'relogio', 'p'), (D === hoje() ? 'Hoje' : CL.br(D).slice(0, 5)) + ' • ' + (tt ? Math.floor(100 * tf / tt) : 0) + '% concluído'), h('b', null, tit), modif ? h('small', { class: 'modif' }, modif) : null), acao,
       S.avisoFaixa && Date.now() < S.avisoFaixa.ate ? capaAviso(false) : null);
   }
 
@@ -1906,14 +1934,14 @@
       var periodo = CL.br(seg) + ' até ' + CL.br(ds[6]);
       var avsI = aviariosDe(un), lotesSem = {};
       avsI.forEach(function (av) { ds.forEach(function (d) { var f = CL.fases(S.boot.lotes, av.id, d); if (f.alojado) lotesSem[f.alojado.lote] = 1; }); });
-      var concl = ds.map(function (d) { var a = vv('assinatura', d, 'ok'); return a && CL.marcado(a.v) ? primeiroNome(a.por) : ''; }).filter(Boolean);
+      var concl = ds.map(function (d) { var a = vv('assinatura', d, 'ok'); if (!a || !CL.marcado(a.v)) return ''; var q = quemFezDia([est], u, d); return q.nomes.length ? q.nomes.join(', ') : primeiroNome(a.por); }).filter(Boolean);
       out.push(h('section', { class: 'pfolha' }, cab('FICHA DIÁRIA — MARCAR TODO DIA', legenda, Object.keys(lotesSem).join(' e '), periodo, ['diaria', 'assinatura']),
         tabelaDias('diaria', ds, rot, [linhaPor('Dia concluído', 'assinatura', ds, 'ok')], porAviario),
         textos('diaria', ds, ds.map(function (d, i) { return DIAS[i] + ' ' + CL.br(d).slice(0, 5); }), 'OCORRÊNCIAS, NÃO CONFORMIDADES E VISITAS DA SEMANA', 3,
           naoFeitos('diaria', ds, ds.map(function (d, i) { return DIAS[i] + ' ' + CL.br(d).slice(0, 5); }), function (d) { return avsAtivos(un, 'diaria', d).map(function (av) { return av.id; }); })
             .concat(naoFeitos('alojamento', ds, ds.map(function (d, i) { return DIAS[i] + ' ' + CL.br(d).slice(0, 5); }), function (d) { return avsAtivos(un, 'alojamento', d).map(function (av) { return av.id; }); }, ' (alojamento)'))
             .concat(linhasVisitas(ds), linhasEnergia(ds))),
-        assin(Array.from(new Set(concl)).join(', '), conferente(ds.map(function (d) { return 'diaria@' + d; })))));
+        assin(Array.from(new Set(concl.join(', ').split(', '))).filter(Boolean).join(', '), conferente(ds.map(function (d) { return 'diaria@' + d; })))));
       var colsA = ds.map(function (d) { return avsAtivos(un, 'alojamento', d).length ? d : null; });
       if (colsA.some(Boolean)) out.push(h('section', { class: 'pfolha' }, cab('FICHA DIÁRIA — MARCAR TODO DIA DURANTE O ALOJAMENTO', legenda, Object.keys(lotesSem).join(' e '), periodo, ['alojamento']),
         tabelaDias('alojamento', colsA, rot, null, porAviario), assin(quem(['alojamento']), conferente(ds.map(function (d) { return 'alojamento@' + d; })))));
